@@ -195,3 +195,13 @@ def test_no_walk_now_after_the_last_walk_hour_even_when_bp_and_weather_are_fine(
 def test_afternoon_before_the_last_walk_hour_can_still_be_green():
     d = decide(Reading(124, 80, 72), datetime(2026, 12, 18, 15, 0), MILD)
     assert d.level == GREEN and d.rule == "R6_WALK_NOW"
+
+
+NIGHT_WARM = [HourTemp(h, t) for h, t in [(0, 12.4), (1, 12.2), (2, 12.0), (3, 11.8), (4, 11.3), (5, 10.9),
+                                          (6, 10.4), (7, 11.7), (8, 13.9), (9, 15.8), (10, 17.3)]]
+
+
+@pytest.mark.parametrize("bp", [Reading(124, 80, 72), Reading(147, 106, 92)])
+def test_never_walk_now_at_night_even_if_the_night_is_mild(bp):
+    d = decide(bp, datetime(2026, 12, 18, 0, 10), NIGHT_WARM)    # 12.4 °C at midnight
+    assert d.level == YELLOW and d.walk_after_hour == 8, (d.rule, d.walk_after_hour)

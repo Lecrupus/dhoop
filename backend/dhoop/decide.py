@@ -25,6 +25,7 @@ ABOVE_OWN_NORMAL = 25     # systolic this far above his own normal
 COLD_NOW_C = 10.0         # below this now: wait for the sun
 WARM_ENOUGH_C = 12.0      # first hour at or above this is the walk window
 LAST_WALK_HOUR = 16       # don't suggest a walk at or after 16:00
+FIRST_WALK_HOUR = 5       # ...or before 05:00: at night the walk is suggested for the morning
 
 # Plausible ranges for a home BP machine. Outside them, the reading is rejected.
 PLAUSIBLE = {"systolic": (60, 260), "diastolic": (30, 160), "pulse": (30, 200)}
@@ -185,7 +186,7 @@ def decide(reading: Reading,
             why_en = f"Resting pulse {reading.pulse} is above {PULSE_FAST}."
         if forecast is None:
             return _weather_unknown(reading, "R4_HIGH_OR_ABOVE_NORMAL", checked, why_hi, why_en)
-        warm = first_warm_hour(forecast, now_hour)
+        warm = first_warm_hour(forecast, max(now_hour, FIRST_WALK_HOUR))
         if warm is None:
             return Decision(
                 level=YELLOW, rule="R4_HIGH_OR_ABOVE_NORMAL",
@@ -202,8 +203,9 @@ def decide(reading: Reading,
     checked.append("R5_COLD_NOW")
     if forecast is None:
         return _weather_unknown(reading, "R5_COLD_NOW", checked, "", "")
-    if temp_now is not None and temp_now < COLD_NOW_C:
-        warm = first_warm_hour(forecast, now_hour + 1)
+    night = now_hour < FIRST_WALK_HOUR
+    if night or (temp_now is not None and temp_now < COLD_NOW_C):
+        warm = first_warm_hour(forecast, max(now_hour + 1, FIRST_WALK_HOUR))
         if warm is None:
             return Decision(
                 level=YELLOW, rule="R5_COLD_NOW",
@@ -213,6 +215,10 @@ def decide(reading: Reading,
                 title_en="Too cold all day",
                 detail_en=f"Now {temp_now:.1f}°C; no hour reaches {WARM_ENOUGH_C:g}°C before {LAST_WALK_HOUR}:00.",
                 temp_now_c=temp_now, rules_checked=checked)
+        if night:
+            return _wait_for(reading, "R5_COLD_NOW", warm, now_hour, temp_now, checked,
+                             lead_hi="अभी रात है, सुबह होने दीजिए।",
+                             lead_en=f"It is {now_hour:02d}:00, before the {FIRST_WALK_HOUR:02d}:00 morning window.")
         return _wait_for(reading, "R5_COLD_NOW", warm, now_hour, temp_now, checked,
                          lead_hi=f"अभी बाहर {_deg(temp_now)} डिग्री है, बहुत ठंड है।",
                          lead_en=f"Now {temp_now:.1f}°C, below {COLD_NOW_C:g}°C.")

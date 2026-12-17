@@ -87,7 +87,7 @@ main { max-width: 760px; margin: 0 auto; padding: 0 var(--s-2) var(--s-6); }
 h1 { margin: 0; font-family: var(--hand); font-weight: 700; font-size: clamp(2.1rem, 1.4rem + 3vw, 3.5rem); line-height: 1.1; color: var(--ink); letter-spacing: -0.01em; text-wrap: balance;
   padding-bottom: .3em; border-bottom: 1.5px solid var(--line); }
 h1 span { display: block; }
-.h1-hi { margin: .5rem 0 0; font-family: var(--hand); font-weight: 700; font-size: var(--fs-3); line-height: 1.2; color: var(--wait); }
+.h1-hi { margin: .5rem 0 0; font-family: var(--hand); font-weight: 700; font-size: var(--fs-3); line-height: 1.2; color: var(--ink-2); }
 .lede { margin: var(--s-3) 0 .35rem; font-size: var(--fs-2); line-height: 1.45; max-width: 34ch; text-wrap: pretty; }
 .lede-en { margin: 0; color: var(--ink-2); max-width: 60ch; }
 
