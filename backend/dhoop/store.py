@@ -1,0 +1,162 @@
+"""DynamoDB single-table access.
+
+Keys (PK / SK):
+  USER#<key>      PROFILE              consent, chat_id, step, lat/lon (city level), walk time, normal BP, family
+  USER#<key>      READING#<iso>        one reading + decision (no photo; the photo is in S3 for 7 days)
+  USER#<key>      TOKEN#<kind>         a Step Functions task token waiting on this person
+  FAMCODE#<code>  LINK                 one-time family link code -> elder key (expires in 2 days)
+  FAMILY#<key>    PROFILE              a family member: chat_id + which elders they watch
+  UPDATE#<id>     SEEN                 Telegram update de-duplication (expires in 1 day)
+  STATS           REAL                 counters for real (non-demo) use
+  DEMO#<id>       RUN                  a judge-page demo run (expires in 1 day)
+  RATE#<ip>#<day> COUNT                judge-page rate limit
+"""
+from __future__ import annotations
+
+import hashlib
+import secrets
+import statistics
+import time
+from decimal import Decimal
+from typing import Optional
+
+from boto3.dynamodb.conditions import Key
+
+
+def _dec(v):
+    if isinstance(v, float):
+        return Decimal(str(v))
+    if isinstance(v, dict):
+        return {k: _dec(x) for k, x in v.items() if x is not None}
+    if isinstance(v, list):
+        return [_dec(x) for x in v]
+    return v
+
+
+def plain(v):
+    """DynamoDB Decimals back to int/float for JSON."""
+    if isinstance(v, Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    if isinstance(v, dict):
+        return {k: plain(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [plain(x) for x in v]
+    return v
+
+
+def user_key(chat_id, salt: str) -> str:
+    """A stable pseudonymous key; the raw Telegram ID is never used as a key."""
+    return hashlib.sha256(f"{salt}:{chat_id}".encode()).hexdigest()[:20]
+
+
+class Store:
+    def __init__(self, table):
+        self.t = table
+
+    # -- idempotency ----------------------------------------------------------
+    def first_time_seen(self, update_id) -> bool:
+        try:
+            self.t.put_item(Item={"PK": f"UPDATE#{update_id}", "SK": "SEEN", "ttl": int(time.time()) + 86400},
+                            ConditionExpression="attribute_not_exists(PK)")
+            return True
+        except self.t.meta.client.exceptions.ConditionalCheckFailedException:
+            return False
+
+    # -- profiles -------------------------------------------------------------
+    def get_profile(self, key: str, family: bool = False) -> Optional[dict]:
+        pk = ("FAMILY#" if family else "USER#") + key
+        item = self.t.get_item(Key={"PK": pk, "SK": "PROFILE"}).get("Item")
+        return plain(item) if item else None
+
+    def put_profile(self, key: str, profile: dict, family: bool = False):
+        pk = ("FAMILY#" if family else "USER#") + key
+        self.t.put_item(Item=_dec({**profile, "PK": pk, "SK": "PROFILE", "updated": int(time.time())}))
+
+    def delete_user(self, key: str) -> int:
+        """/delete: remove every item under this person. Returns how many were removed."""
+        n = 0
+        for pk in (f"USER#{key}", f"FAMILY#{key}"):
+            resp = self.t.query(KeyConditionExpression=Key("PK").eq(pk))
+            with self.t.batch_writer() as bw:
+                for it in resp.get("Items", []):
+                    bw.delete_item(Key={"PK": it["PK"], "SK": it["SK"]})
+                    n += 1
+        return n
+
+    # -- readings -------------------------------------------------------------
+    def add_reading(self, key: str, iso: str, item: dict):
+        self.t.put_item(Item=_dec({**item, "PK": f"USER#{key}", "SK": f"READING#{iso}"}))
+
+    def recent_readings(self, key: str, limit: int = 10) -> list:
+        resp = self.t.query(KeyConditionExpression=Key("PK").eq(f"USER#{key}") & Key("SK").begins_with("READING#"),
+                            ScanIndexForward=False, Limit=limit)
+        return [plain(i) for i in resp.get("Items", [])]
+
+    def own_normal_systolic(self, key: str, profile: Optional[dict]) -> Optional[int]:
+        """Median systolic of his last 7 green/yellow readings (needs 3), else what he told us."""
+        vals = [r["systolic"] for r in self.recent_readings(key, 7)
+                if r.get("level") in ("green", "yellow") and r.get("systolic")]
+        if len(vals) >= 3:
+            return int(statistics.median(vals))
+        return (profile or {}).get("normal_systolic")
+
+    # -- task tokens ----------------------------------------------------------
+    def put_token(self, key: str, kind: str, token: str, execution: str = ""):
+        self.t.put_item(Item={"PK": f"USER#{key}", "SK": f"TOKEN#{kind}", "token": token,
+                              "execution": execution, "ttl": int(time.time()) + 6 * 3600})
+
+    def pop_token(self, key: str, kind: str) -> Optional[str]:
+        resp = self.t.delete_item(Key={"PK": f"USER#{key}", "SK": f"TOKEN#{kind}"}, ReturnValues="ALL_OLD")
+        return (resp.get("Attributes") or {}).get("token")
+
+    # -- family link codes ----------------------------------------------------
+    def new_family_code(self, elder_key: str) -> str:
+        code = secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")
+        self.t.put_item(Item={"PK": f"FAMCODE#{code}", "SK": "LINK", "elder": elder_key,
+                              "ttl": int(time.time()) + 2 * 86400})
+        return code
+
+    def use_family_code(self, code: str) -> Optional[str]:
+        resp = self.t.delete_item(Key={"PK": f"FAMCODE#{code}", "SK": "LINK"}, ReturnValues="ALL_OLD")
+        item = resp.get("Attributes")
+        if not item or int(item.get("ttl", 0)) < time.time():
+            return None
+        return item["elder"]
+
+    # -- counters -------------------------------------------------------------
+    def bump(self, counters: dict, pk: str = "STATS", sk: str = "REAL"):
+        if not counters:
+            return
+        names = {f"#k{i}": k for i, k in enumerate(counters)}
+        values = {f":v{i}": _dec(v) for i, v in enumerate(counters.values())}
+        expr = "ADD " + ", ".join(f"#k{i} :v{i}" for i in range(len(counters)))
+        self.t.update_item(Key={"PK": pk, "SK": sk}, UpdateExpression=expr,
+                           ExpressionAttributeNames=names, ExpressionAttributeValues=values)
+
+    def stats(self) -> dict:
+        item = self.t.get_item(Key={"PK": "STATS", "SK": "REAL"}).get("Item") or {}
+        return {k: v for k, v in plain(item).items() if k not in ("PK", "SK")}
+
+    def rate_ok(self, bucket: str, limit: int) -> bool:
+        day = time.strftime("%Y-%m-%d")
+        resp = self.t.update_item(Key={"PK": f"RATE#{bucket}#{day}", "SK": "COUNT"},
+                                  UpdateExpression="ADD n :one SET #ttl = :ttl",
+                                  ExpressionAttributeNames={"#ttl": "ttl"},
+                                  ExpressionAttributeValues={":one": 1, ":ttl": int(time.time()) + 2 * 86400},
+                                  ReturnValues="UPDATED_NEW")
+        return int(resp["Attributes"]["n"]) <= limit
+
+    # -- demo runs ------------------------------------------------------------
+    def put_demo(self, demo_id: str, item: dict):
+        self.t.put_item(Item=_dec({**item, "PK": f"DEMO#{demo_id}", "SK": "RUN", "ttl": int(time.time()) + 86400}))
+
+    def get_demo(self, demo_id: str) -> Optional[dict]:
+        item = self.t.get_item(Key={"PK": f"DEMO#{demo_id}", "SK": "RUN"}).get("Item")
+        return plain(item) if item else None
+
+    def update_demo(self, demo_id: str, **fields):
+        names = {f"#f{i}": k for i, k in enumerate(fields)}
+        values = {f":v{i}": _dec(v) for i, v in enumerate(fields.values())}
+        self.t.update_item(Key={"PK": f"DEMO#{demo_id}", "SK": "RUN"},
+                           UpdateExpression="SET " + ", ".join(f"#f{i} = :v{i}" for i in range(len(fields))),
+                           ExpressionAttributeNames=names, ExpressionAttributeValues=values)

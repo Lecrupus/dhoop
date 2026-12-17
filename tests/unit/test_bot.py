@@ -1,0 +1,211 @@
+"""The Telegram conversation, end to end, with DynamoDB (moto) and fake AWS AI clients."""
+import io
+import json
+from datetime import datetime
+
+import boto3
+import pytest
+from moto import mock_aws
+
+from dhoop import bot, pipeline
+from dhoop.decide import HourTemp
+from dhoop.store import Store
+
+COLD = [HourTemp(h, t) for h, t in [(5, 7.0), (6, 7.0), (7, 8.5), (8, 10.6), (9, 12.4), (10, 15.0),
+                                    (11, 17.8), (12, 19.9), (13, 21.0), (14, 21.4), (15, 20.6)]]
+ELDER, SON = 1001, 2002
+
+
+class FakeTG:
+    def __init__(self):
+        self.sent, self.voices = [], []
+
+    def send(self, chat_id, text, buttons=None, **kw):
+        self.sent.append((chat_id, text, buttons))
+
+    def send_voice(self, chat_id, mp3, caption=""):
+        self.voices.append(chat_id)
+
+    def answer_callback(self, *a, **k):
+        pass
+
+    def download_file(self, file_id):
+        return b"\xff\xd8\xff" + file_id.encode()
+
+    def last(self, chat_id):
+        return [t for c, t, _ in self.sent if c == chat_id][-1]
+
+    def buttons(self, chat_id):
+        return [b for c, _, b in self.sent if c == chat_id and b][-1]
+
+
+class FakeBedrock:
+    """The 'photo' bytes carry the numbers so tests can choose the reading."""
+    def converse(self, modelId, messages, **kw):
+        s, d, p = messages[0]["content"][0]["image"]["source"]["bytes"][3:].decode().split("-")
+        return {"output": {"message": {"content": [{"text": json.dumps(
+            {"is_bp_monitor": True, "systolic": int(s), "diastolic": int(d), "pulse": int(p),
+             "confidence": 0.96, "problem": None})}]}}, "usage": {}}
+
+
+class FakePolly:
+    def synthesize_speech(self, **kw):
+        assert kw["VoiceId"] == "Kajal" and kw["LanguageCode"] == "hi-IN"
+        return {"AudioStream": io.BytesIO(b"ID3mp3")}
+
+
+class FakeSFN:
+    def __init__(self):
+        self.started, self.succeeded = [], []
+
+    def start_execution(self, **kw):
+        self.started.append(json.loads(kw["input"]))
+
+    def send_task_success(self, taskToken, output):
+        self.succeeded.append((taskToken, json.loads(output)))
+
+
+class FakeScheduler:
+    class exceptions:
+        class ConflictException(Exception):
+            pass
+
+    def __init__(self):
+        self.created = []
+
+    def create_schedule(self, **kw):
+        self.created.append(kw)
+
+    def delete_schedule(self, **kw):
+        pass
+
+
+@pytest.fixture
+def deps(monkeypatch):
+    with mock_aws():
+        ddb = boto3.resource("dynamodb", region_name="ap-southeast-2")
+        table = ddb.create_table(TableName="dhoop", BillingMode="PAY_PER_REQUEST",
+                                 KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"},
+                                            {"AttributeName": "SK", "KeyType": "RANGE"}],
+                                 AttributeDefinitions=[{"AttributeName": "PK", "AttributeType": "S"},
+                                                       {"AttributeName": "SK", "AttributeType": "S"}])
+        monkeypatch.setattr(pipeline.weather, "fetch_today", lambda lat, lon, now: COLD)
+        monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 18, 6, 0))
+        dp = bot.Deps(tg=FakeTG(), store=Store(table),
+                      clients={"bedrock": FakeBedrock(), "polly": FakePolly(), "sfn": FakeSFN(),
+                               "scheduler": FakeScheduler()},
+                      cfg={"salt": "t", "bot_username": "DhoopTestBot", "state_machine_arn": "arn:sm",
+                           "nudge_arn": "arn:nudge", "scheduler_role_arn": "arn:role"})
+        yield dp
+
+
+_uid = [0]
+
+
+def msg(chat, text=None, **extra):
+    _uid[0] += 1
+    m = {"chat": {"id": chat}, **extra}
+    if text is not None:
+        m["text"] = text
+    return {"update_id": _uid[0], "message": m}
+
+
+def tap(chat, data):
+    _uid[0] += 1
+    return {"update_id": _uid[0], "callback_query": {"id": "cb", "data": data, "message": {"chat": {"id": chat}}}}
+
+
+def photo(chat, s, d, p):
+    return msg(chat, photo=[{"file_id": "small"}, {"file_id": f"{s}-{d}-{p}"}])
+
+
+def onboard(deps, chat=ELDER):
+    assert bot.handle_update(msg(chat, "/start"), deps) == "consent_asked"
+    assert bot.handle_update(tap(chat, "consent_yes"), deps) == "location_asked"
+    assert bot.handle_update(msg(chat, location={"latitude": 25.594, "longitude": 85.137}), deps) == "walk_time_asked"
+    assert bot.handle_update(tap(chat, "walk_06:00"), deps) == "normal_asked"
+    assert bot.handle_update(msg(chat, "130 85"), deps) == "family_link_sent"
+
+
+def test_onboarding_stores_city_level_location_and_schedules_nudge(deps):
+    onboard(deps)
+    prof = deps.store.get_profile(deps.key(ELDER))
+    assert (prof["lat"], prof["lon"], prof["walk_time"], prof["step"]) == (25.6, 85.1, "06:00", "done")
+    assert prof["normal_systolic"] == 130
+    sched = deps.clients["scheduler"].created[0]
+    assert sched["ScheduleExpression"] == "cron(45 5 * * ? *)"
+    assert sched["ScheduleExpressionTimezone"] == "Asia/Kolkata"
+    assert "fam_" in deps.tg.last(ELDER)
+
+
+def test_declining_consent_keeps_nothing(deps):
+    bot.handle_update(msg(ELDER, "/start"), deps)
+    assert bot.handle_update(tap(ELDER, "consent_no"), deps) == "consent_declined"
+    assert deps.store.get_profile(deps.key(ELDER)) is None
+
+
+def test_cold_morning_photo_says_wait_for_sun_with_voice(deps):
+    onboard(deps)
+    assert bot.handle_update(photo(ELDER, 132, 84, 74), deps) == "decision:yellow"
+    card = [t for c, t, _ in deps.tg.sent if c == ELDER and "धूप आने दीजिए" in t]
+    assert card and "132/84" in card[0]
+    assert deps.tg.voices == [ELDER]
+    started = deps.clients["sfn"].started[0]
+    assert started["follow_up"] == "ask_waited" and started["walk_at"].startswith("2026-12-18T09:05")
+    stats = deps.store.stats()
+    assert stats["readings"] == 1 and stats["mornings"] == 1 and stats["level_yellow"] == 1
+    assert stats["warmer_walks_n"] == 1 and stats["warmer_walks_sum_c"] == pytest.approx(5.4)
+
+
+def test_red_starts_recheck_and_second_red_goes_back_to_the_same_execution(deps):
+    onboard(deps)
+    assert bot.handle_update(photo(ELDER, 186, 104, 88), deps) == "decision:red"
+    assert deps.clients["sfn"].started[-1]["follow_up"] == "recheck_15m"
+    # The state machine's ask_recheck step stores a task token...
+    deps.store.put_token(deps.key(ELDER), "RECHECK", "tok-1")
+    assert bot.handle_update(photo(ELDER, 184, 102, 86), deps) == "decision:red"
+    assert deps.clients["sfn"].succeeded == [("tok-1", {"level": "red", "reading": "184/102"})]
+    assert len(deps.clients["sfn"].started) == 1      # no second execution
+    assert "परिवार" in [t for c, t, _ in deps.tg.sent if c == ELDER and "दूसरी बार" in t][0]
+
+
+def test_family_link_and_ack_completes_the_escalation(deps):
+    onboard(deps)
+    link = deps.tg.last(ELDER)
+    code = link.split("fam_")[1].split()[0]
+    assert bot.handle_update(msg(SON, f"/start fam_{code}"), deps) == "family_consent_asked"
+    assert bot.handle_update(tap(SON, f"rel_0_{code}"), deps) == "family_linked"
+    elder = deps.store.get_profile(deps.key(ELDER))
+    assert elder["family"] == [deps.key(SON)]
+    # The link is one-time.
+    assert bot.handle_update(tap(SON, f"rel_0_{code}"), deps) == "family_code_invalid"
+    deps.store.put_token(deps.key(ELDER), "ESCALATE", "tok-esc")
+    assert bot.handle_update(tap(SON, f"ack_{deps.key(ELDER)}"), deps) == "family_acked"
+    assert deps.clients["sfn"].succeeded == [("tok-esc", {"acked": True})]
+
+
+def test_symptom_button_is_an_emergency_even_without_a_reading(deps):
+    onboard(deps)
+    assert bot.handle_update(tap(ELDER, "sym"), deps) == "symptoms_asked"
+    assert bot.handle_update(tap(ELDER, "s_chest_pain"), deps) == "decision:emergency"
+    assert "112" in deps.tg.last(ELDER)
+    assert deps.clients["sfn"].started[-1]["follow_up"] == "escalate_now"
+
+
+def test_typed_numbers_work_when_the_photo_fails(deps):
+    onboard(deps)
+    assert bot.handle_update(msg(ELDER, "126 80 70"), deps) == "decision:yellow"  # cold at 6 AM
+
+
+def test_duplicate_updates_are_ignored(deps):
+    u = msg(ELDER, "/start")
+    assert bot.handle_update(u, deps) == "consent_asked"
+    assert bot.handle_update(u, deps) == "duplicate"
+
+
+def test_delete_erases_everything(deps):
+    onboard(deps)
+    bot.handle_update(photo(ELDER, 132, 84, 74), deps)
+    assert bot.handle_update(msg(ELDER, "/delete"), deps) == "deleted"
+    assert deps.store.get_profile(deps.key(ELDER)) is None
+    assert deps.store.recent_readings(deps.key(ELDER)) == []

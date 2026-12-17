@@ -132,16 +132,8 @@ def decide(reading: Reading,
 
     # R1: warning symptoms beat everything.
     checked.append("R1_SYMPTOMS")
-    named = [SYMPTOMS[s] for s in symptoms if s in SYMPTOMS]
-    if named:
-        return Decision(
-            level=EMERGENCY, rule="R1_SYMPTOMS",
-            title_hi="अभी 112 पर कॉल कीजिए",
-            speech_hi="अभी 112 पर कॉल कीजिए। वॉक पर मत जाइए। मैं आपके परिवार को भी बता रही हूँ।",
-            card_hi=f"तकलीफ़: {', '.join(named)}। अभी 112 पर कॉल कीजिए। परिवार को बताया जा रहा है।",
-            title_en="Call 112 now",
-            detail_en=f"Warning symptom reported ({', '.join(symptoms)}). Family alerted at once.",
-            follow_up="escalate_now", escalate_family=True, rules_checked=checked)
+    if any(x in SYMPTOMS for x in symptoms):
+        return emergency(symptoms, checked)
 
     # R2: severe high.
     checked.append("R2_SEVERE_HIGH")
@@ -221,6 +213,20 @@ def decide(reading: Reading,
 
 
 # --- helpers -----------------------------------------------------------------
+
+def emergency(symptoms: Sequence[str], checked: Optional[list] = None) -> Decision:
+    """R1 on its own: a warning symptom needs no BP reading to act on."""
+    named = [SYMPTOMS[s] for s in symptoms if s in SYMPTOMS]
+    known = [s for s in symptoms if s in SYMPTOMS]
+    return Decision(
+        level=EMERGENCY, rule="R1_SYMPTOMS",
+        title_hi="अभी 112 पर कॉल कीजिए",
+        speech_hi="अभी 112 पर कॉल कीजिए। वॉक पर मत जाइए। मैं आपके परिवार को भी बता रही हूँ।",
+        card_hi=f"तकलीफ़: {', '.join(named)}। अभी 112 पर कॉल कीजिए। परिवार को बताया जा रहा है।",
+        title_en="Call 112 now",
+        detail_en=f"Warning symptom reported ({', '.join(known)}). Family alerted at once.",
+        follow_up="escalate_now", escalate_family=True, rules_checked=checked or ["R1_SYMPTOMS"])
+
 
 def _deg(t: Optional[float]) -> str:
     return "?" if t is None else str(round(t))
