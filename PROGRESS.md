@@ -4,7 +4,8 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
-**14:30**: **No crying wolf** (the reviewer's alert-fatigue condition). Family alerts now record why they started. If family is being reminded only because he went quiet (walk not reported, morning check-in missed), any message, photo or button from him ends the reminders (Step Functions task succeeds with `replied`) and family gets "उन्होंने जवाब दे दिया". Red BP, 🆘, reported symptoms and stop-walk symptoms keep repeating until a family member taps. 117 tests (7 new). Deployed; unit-tested only: not yet tried live on a phone.
+**14:30**: **No crying wolf** (the reviewer's alert-fatigue condition). Family alerts now record why they started. If family is being reminded only because he went quiet (walk not reported, morning check-in missed), any message, photo or button from him ends the reminders (Step Functions task succeeds with `replied`) and family gets "उन्होंने जवाब दे दिया". Red BP, 🆘, reported symptoms and stop-walk symptoms keep repeating until a family member taps. 117 tests (7 new). Deployed.
+- **Live check, 14:10–14:12 (test profile, demo timers, labelled):** forced missed check-in → "क्या आप ठीक हैं?" unanswered → 🟠 family alert 14:11:20 → second reminder 14:12:20 (no reply yet, 60 s demo timer) → user typed a message → run ended 14:12:45 with `{"acked": false, "replied": true}`, log `silence_alert_ended why=missed_checkin`; no third reminder.
 
 **14:05**: **Thresholds reviewed by a medical student** (4th-year MBBS, Mumbai; role only, consent on the recording). The user called; I transcribed the call with Amazon Transcribe in our account (en-IN, 4 min 42 s), then deleted the audio and the job. Answers and quotes: `docs/user-research.md`.
 - Agreed as is: 180/110 + 15 min rest; +25 above own normal; systolic < 90; pulse 50/120; 10/12 °C; walk +20 min and missed check-in timers.
