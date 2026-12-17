@@ -153,8 +153,8 @@ def read_bp(image: bytes, bedrock=None, rekognition=None,
             models: Optional[list] = None) -> ReadResult:
     """Read the screen. Tries each Bedrock model (one retry each), then Rekognition."""
     models = models if models is not None else [
-        m for m in (os.environ.get("DHOOP_MODEL_PRIMARY", "apac.amazon.nova-lite-v1:0"),
-                    os.environ.get("DHOOP_MODEL_FALLBACK", "au.anthropic.claude-haiku-4-5-20251001-v1:0"))
+        m for m in (os.environ.get("DHOOP_MODEL_PRIMARY", "amazon.nova-lite-v1:0"),
+                    os.environ.get("DHOOP_MODEL_FALLBACK", "amazon.nova-pro-v1:0"))
         if m]
     attempts: list = []
     t_start = time.time()

@@ -1,0 +1,285 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Dhoop: an elder sends a photo of his BP machine; Bedrock reads it, code decides
+  walk / wait for the sun / rest from guideline bands and the hourly temperature,
+  Polly says it in Hindi, Step Functions escalates to family until a human confirms.
+  Region: ap-southeast-2 only (the account's organisation policy denies other regions).
+
+Parameters:
+  BotUsername:
+    Type: String
+    Default: ""
+    Description: Telegram bot username without @ (for family links). Set after @BotFather.
+  Version:
+    Type: String
+    Default: dev
+    Description: Git short SHA shown in the page footer.
+  ModelPrimary:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+  ModelFallback:
+    Type: String
+    Default: amazon.nova-pro-v1:0
+  TokenParam:
+    Type: String
+    Default: /dhoop/telegram/token
+  SecretParam:
+    Type: String
+    Default: /dhoop/telegram/webhook-secret
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 30
+    Environment:
+      Variables:
+        TABLE: !Ref Table
+        BUCKET: !Ref PhotoBucket
+        TOKEN_PARAM: !Ref TokenParam
+        SECRET_PARAM: !Ref SecretParam
+        BOT_USERNAME: !Ref BotUsername
+        DHOOP_MODEL_PRIMARY: !Ref ModelPrimary
+        DHOOP_MODEL_FALLBACK: !Ref ModelFallback
+        VERSION: !Ref Version
+        SCHEDULE_GROUP: !Ref ScheduleGroup
+
+Resources:
+  # ---------- state ----------
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: PK, AttributeType: S}
+        - {AttributeName: SK, AttributeType: S}
+      KeySchema:
+        - {AttributeName: PK, KeyType: HASH}
+        - {AttributeName: SK, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+
+  PhotoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: photos-7-days, Status: Enabled, ExpirationInDays: 7}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+
+  # ---------- API ----------
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  # ---------- functions ----------
+  WebhookFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../build
+      Description: Telegram webhook - onboarding, photo check, buttons
+      Handler: dhoop.handlers.webhook
+      Timeout: 60
+      LoggingConfig: {LogGroup: !Ref WebhookLogs, LogFormat: Text}
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref FollowUp
+          NUDGE_ARN: !GetAtt NudgeFn.Arn
+          SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
+      Events:
+        Telegram:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: /telegram}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+        - S3WritePolicy: {BucketName: !Ref PhotoBucket}
+        - Statement:
+            - Sid: ReadBpScreen
+              Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelPrimary}
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelFallback}
+            - {Sid: ReadBpScreenFallback, Effect: Allow, Action: [rekognition:DetectText], Resource: "*"}
+            - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
+            - Sid: StartFollowUp
+              Effect: Allow
+              Action: [states:StartExecution]
+              Resource: !Ref FollowUp
+            - Sid: ReturnTaskToken   # task-token APIs don't support resource-level permissions
+              Effect: Allow
+              Action: [states:SendTaskSuccess, states:SendTaskFailure]
+              Resource: "*"
+            - Sid: MorningNudgeSchedule
+              Effect: Allow
+              Action: [scheduler:CreateSchedule, scheduler:UpdateSchedule, scheduler:DeleteSchedule]
+              Resource: !Sub arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${ScheduleGroup}/*
+            - {Sid: PassSchedulerRole, Effect: Allow, Action: [iam:PassRole], Resource: !GetAtt SchedulerRole.Arn}
+            - Sid: Secrets
+              Effect: Allow
+              Action: [ssm:GetParameter]
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dhoop/*
+
+  FlowFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../build
+      Description: Step Functions tasks - ask for re-check, alert family, notify
+      Handler: dhoop.handlers.flow_task
+      LoggingConfig: {LogGroup: !Ref FlowLogs, LogFormat: Text}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+        - Statement:
+            - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
+            - {Sid: ReturnTaskToken, Effect: Allow, Action: [states:SendTaskSuccess], Resource: "*"}
+            - Sid: Secrets
+              Effect: Allow
+              Action: [ssm:GetParameter]
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dhoop/*
+
+  NudgeFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../build
+      Description: EventBridge Scheduler target - "BP check kar lijiye" 15 min before the walk
+      Handler: dhoop.handlers.nudge
+      LoggingConfig: {LogGroup: !Ref NudgeLogs, LogFormat: Text}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+        - Statement:
+            - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
+            - Sid: Secrets
+              Effect: Allow
+              Action: [ssm:GetParameter]
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dhoop/*
+
+  WebFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../build
+      Description: Judge page (no login) and its API - try it now, live demo escalation, stats
+      Handler: dhoop.handlers.web
+      Timeout: 30
+      LoggingConfig: {LogGroup: !Ref WebLogs, LogFormat: Text}
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref FollowUp
+          TRY_LIMIT_PER_IP: "40"
+          AI_LIMIT_PER_DAY: "500"
+      Events:
+        Root:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: GET, Path: /}
+        Files:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: GET, Path: "/{proxy+}"}
+        ApiPost:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: "/api/{proxy+}"}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+        - Statement:
+            - Sid: ReadBpScreen
+              Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelPrimary}
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelFallback}
+            - {Sid: ReadBpScreenFallback, Effect: Allow, Action: [rekognition:DetectText], Resource: "*"}
+            - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
+            - Sid: DemoFollowUp
+              Effect: Allow
+              Action: [states:StartExecution]
+              Resource: !Ref FollowUp
+            - Sid: DemoTrail
+              Effect: Allow
+              Action: [states:GetExecutionHistory, states:DescribeExecution]
+              Resource: !Sub arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:${FollowUp.Name}:*
+            - {Sid: ReturnTaskToken, Effect: Allow, Action: [states:SendTaskSuccess], Resource: "*"}
+            - Sid: Secrets
+              Effect: Allow
+              Action: [ssm:GetParameter]
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dhoop/*
+
+  # ---------- follow-up / escalation ----------
+  FollowUp:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: followup.asl.json
+      DefinitionSubstitutions:
+        FlowFn: !GetAtt FlowFn.Arn
+      Policies:
+        - LambdaInvokePolicy: {FunctionName: !Ref FlowFn}
+
+  # ---------- morning nudges ----------
+  ScheduleGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    Properties:
+      Name: !Sub ${AWS::StackName}-nudges
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+      Policies:
+        - PolicyName: invoke-nudge
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt NudgeFn.Arn
+
+  # ---------- logs (14-day retention keeps cost near zero) ----------
+  WebhookLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
+  FlowLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
+  NudgeLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
+  WebLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub ${AWS::StackName}
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Decisions by level (Dhoop)","region":"${AWS::Region}","stat":"Sum","period":3600,
+            "metrics":[["Dhoop","Decisions","level","green","channel","telegram"],["...","yellow",".","."],["...","red",".","."],["...","emergency",".","."]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Follow-ups (Step Functions)","region":"${AWS::Region}","stat":"Sum","period":3600,
+            "metrics":[["AWS/States","ExecutionsStarted","StateMachineArn","${FollowUp}"],[".","ExecutionsSucceeded",".","."],[".","ExecutionsFailed",".","."]]}},
+          {"type":"log","x":0,"y":6,"width":24,"height":8,"properties":{"title":"Every decision (CloudWatch Logs)","region":"${AWS::Region}",
+            "query":"SOURCE '${WebhookLogs}' | SOURCE '${WebLogs}' | filter event = 'decision' | fields ts, channel, level, rule, read_path, model_id, systolic, diastolic, temp_now_c, walk_after_hour | sort ts desc | limit 50"}}
+        ]}
+
+Outputs:
+  Url:
+    Description: Judge page (no login)
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/
+  WebhookUrl:
+    Description: Telegram webhook URL (setWebhook)
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/telegram
+  StateMachine:
+    Value: !Ref FollowUp
+  Table:
+    Value: !Ref Table

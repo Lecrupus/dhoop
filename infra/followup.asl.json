@@ -1,0 +1,92 @@
+{
+  "Comment": "Dhoop follow-up: rest and re-check after a red reading; alert family and keep alerting until a human taps 'Maine call kar liya'.",
+  "StartAt": "Route",
+  "States": {
+    "Route": {
+      "Type": "Choice",
+      "Choices": [
+        {"Variable": "$.follow_up", "StringEquals": "escalate_now", "Next": "AlertFamily"},
+        {"Variable": "$.follow_up", "StringEquals": "recheck_15m", "Next": "RestBeforeRecheck"},
+        {"And": [{"Variable": "$.follow_up", "StringEquals": "ask_waited"},
+                 {"Variable": "$.walk_at", "IsString": true}], "Next": "WaitForWarmHour"}
+      ],
+      "Default": "Done"
+    },
+    "RestBeforeRecheck": {"Type": "Wait", "SecondsPath": "$.recheck_wait_s", "Next": "AskForRecheck"},
+    "AskForRecheck": {
+      "Type": "Task",
+      "Comment": "Ask for a new photo, then wait for it. The webhook returns the token with the new decision.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {"FunctionName": "${FlowFn}",
+                     "Payload": {"action": "ask_recheck", "token.$": "$$.Task.Token", "input.$": "$"}},
+      "TimeoutSecondsPath": "$.recheck_timeout_s",
+      "ResultPath": "$.recheck",
+      "Retry": [{"ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "MaxAttempts": 2}],
+      "Catch": [{"ErrorEquals": ["States.Timeout"], "ResultPath": "$.recheck_error", "Next": "AlertFamily"}],
+      "Next": "StillOutOfRange"
+    },
+    "StillOutOfRange": {
+      "Type": "Choice",
+      "Choices": [{"Or": [{"Variable": "$.recheck.level", "StringEquals": "red"},
+                          {"Variable": "$.recheck.level", "StringEquals": "emergency"}], "Next": "AlertFamily"}],
+      "Default": "Settled"
+    },
+    "Settled": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "settled", "input.$": "$"}},
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Next": "Done"
+    },
+    "AlertFamily": {
+      "Type": "Task",
+      "Comment": "Message every linked family member and wait until one of them confirms they called.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {"FunctionName": "${FlowFn}",
+                     "Payload": {"action": "alert_family", "token.$": "$$.Task.Token", "input.$": "$"}},
+      "TimeoutSecondsPath": "$.ack_timeout_s",
+      "ResultPath": "$.ack",
+      "Retry": [{"ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "MaxAttempts": 2}],
+      "Catch": [{"ErrorEquals": ["States.Timeout"], "ResultPath": "$.ack_error", "Next": "CountAlert"}],
+      "Next": "FamilyResponded"
+    },
+    "CountAlert": {
+      "Type": "Pass",
+      "Parameters": {"n.$": "States.MathAdd($.attempts.n, 1)"},
+      "ResultPath": "$.attempts",
+      "Next": "TooManyAlerts"
+    },
+    "TooManyAlerts": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.attempts.n", "NumericGreaterThanEquals": 4, "Next": "NoAnswer"}],
+      "Default": "AlertFamily"
+    },
+    "FamilyResponded": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "acked", "input.$": "$"}},
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Next": "Done"
+    },
+    "NoAnswer": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "no_answer", "input.$": "$"}},
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Next": "Done"
+    },
+    "WaitForWarmHour": {"Type": "Wait", "TimestampPath": "$.walk_at", "Next": "AskDidYouWait"},
+    "AskDidYouWait": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "ask_waited", "input.$": "$"}},
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Next": "Done"
+    },
+    "Done": {"Type": "Succeed"}
+  }
+}

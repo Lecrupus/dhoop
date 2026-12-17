@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from . import decide as d
@@ -284,16 +284,27 @@ def _record(key, prof, now: datetime, res: dict, deps: Deps):
     deps.store.bump(counters)
 
 
+def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str,
+                     demo_id: Optional[str] = None) -> dict:
+    """Input for the follow-up state machine. Demo runs use seconds, not minutes (labelled in the UI)."""
+    demo = channel == "web"
+    walk_at = None
+    if dec.get("walk_after_hour") is not None and not demo:
+        local = now.replace(hour=dec["walk_after_hour"], minute=5, second=0, microsecond=0)
+        walk_at = (local - timedelta(hours=5, minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"user": user, "channel": channel, "follow_up": dec["follow_up"], "level": dec["level"],
+            "reading": f"{rd['systolic']}/{rd['diastolic']}",
+            "recheck_wait_s": 20 if demo else 900,       # rest before re-measuring
+            "recheck_timeout_s": 120 if demo else 1200,  # no new photo in time -> family
+            "ack_timeout_s": 60 if demo else 900,        # family silent -> alert again
+            "walk_at": walk_at, "attempts": {"n": 0}, "demo_id": demo_id}
+
+
 def _start_followup(key, dec: dict, rd: dict, now: datetime, deps: Deps):
     sfn = deps.clients.get("sfn")
     if sfn is None or not deps.cfg.get("state_machine_arn"):
         return
-    walk_at = None
-    if dec.get("walk_after_hour") is not None:
-        walk_at = now.replace(hour=dec["walk_after_hour"], minute=5, second=0, microsecond=0).isoformat() + "+05:30"
-    payload = {"user": key, "channel": "telegram", "follow_up": dec["follow_up"], "level": dec["level"],
-               "reading": f"{rd['systolic']}/{rd['diastolic']}", "recheck_wait_s": 900,
-               "walk_at": walk_at, "attempts": 0, "demo_id": None}
+    payload = followup_payload(key, dec, rd, now, channel="telegram")
     sfn.start_execution(stateMachineArn=deps.cfg["state_machine_arn"],
                         name=f"{key[:12]}-{now:%Y%m%dT%H%M%S}", input=json.dumps(payload))
 

@@ -151,7 +151,7 @@ def test_cold_morning_photo_says_wait_for_sun_with_voice(deps):
     assert card and "132/84" in card[0]
     assert deps.tg.voices == [ELDER]
     started = deps.clients["sfn"].started[0]
-    assert started["follow_up"] == "ask_waited" and started["walk_at"].startswith("2026-12-18T09:05")
+    assert started["follow_up"] == "ask_waited" and started["walk_at"] == "2026-12-18T03:35:00Z"
     stats = deps.store.stats()
     assert stats["readings"] == 1 and stats["mornings"] == 1 and stats["level_yellow"] == 1
     assert stats["warmer_walks_n"] == 1 and stats["warmer_walks_sum_c"] == pytest.approx(5.4)
