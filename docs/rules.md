@@ -1,0 +1,34 @@
+# Dhoop's rules ("Dhoop ka niyam")
+
+AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decide.py`](../backend/dhoop/decide.py), run in this order, and each decision logs the rule ID and every rule checked. 33 unit tests cover them ([`tests/unit/test_decide.py`](../tests/unit/test_decide.py)).
+
+| ID | Condition | What Dhoop says | Why this threshold |
+|---|---|---|---|
+| R1_SYMPTOMS | Any warning symptom: chest pain or pressure, breathlessness, one-sided weakness or numbness, slurred speech, sudden severe headache, sudden vision loss, confusion, fainting | 🚨 "Abhi 112 call kijiye." Family alerted at once | These are emergency signs; no reading is needed to act on them |
+| R2_SEVERE_HIGH | Systolic ≥ 180 or diastolic ≥ 110 | 🔴 No walk. Rest 15 min, re-measure. Still out of range, or no photo in 20 min → family | ISH 2020 treats ≥ 180/110 as the level where a single reading can matter [1] |
+| R3_LOW_OR_PULSE | Systolic < 90, or pulse < 50 or > 120 | 🔴 Same as R2 | Cautious starting values, chosen by the team; **not from a guideline** |
+| R4_HIGH_OR_ABOVE_NORMAL | Systolic 160–179 or diastolic 100–109 (ISH grade 2 [1]), **or** systolic ≥ 25 above his own normal | 🟡 Walk only in the first hour ≥ 12 °C before 4 pm; none → indoor walking only | Grade 2 band from ISH 2020 [1]. "Own normal" is the median of his last 7 non-red readings (needs 3), else the number he gave at sign-up |
+| R5_COLD_NOW | BP below those bands, but < 10 °C now | 🟡 "Dhoop aane dijiye": walk after the first hour ≥ 12 °C | Team's starting values; see below |
+| R6_WALK_NOW | Otherwise | 🟢 Walk now, in a cap, muffler and warm clothes | |
+
+**Always:**
+- Impossible numbers (systolic not above diastolic, or outside 60–260 / 30–160 / pulse 30–200) are rejected and he's asked for a new photo. Nothing is guessed.
+- No forecast, or a stale one → Dhoop does not give a walk time.
+- Dhoop never mentions medicine (a test checks every message) and never says "you're fine". Every card ends "धूप डॉक्टर नहीं है।"
+
+## Why the cold matters (cited)
+
+- **North India, 978 adults, four seasons:** "Mean difference between winter and summer was 9.01 (95% CI: 7.74–10.28, p < 0.001) in systolic BP". Hypertension prevalence was 23.72% in winter vs 10.12% in summer. Goyal A et al., *Indian Heart J* 2018;70(3):360–367 [2].
+- **India, Million Death Study (2001–2013):** about 197,000 (121,000–259,000) deaths from stroke, ischaemic heart disease and respiratory disease at ages 30–69 in 2015 were attributable to **moderately cold** temperature, far more than to extreme cold or heat. Fu SH et al., *PLOS Medicine* 2018 [3].
+- **Older adults (France, 8,801 people aged 65+):** systolic BP fell about 8 mmHg from the coldest to the warmest temperature quintile, and the effect was larger in the oldest [4] `[VERIFY: numbers taken from a review quoting the paper; check the original]`.
+
+## About the 10 °C / 12 °C thresholds
+
+These are **cautious starting values chosen by the team**, not guideline numbers; no guideline gives a walking temperature. The evidence above links colder air with higher BP and more cardiovascular deaths in India. The rule therefore moves a walk to warmer hours rather than cancelling it. They are constants at the top of `decide.py`, and the app shows them.
+
+## Sources
+
+1. Unger T et al. 2020 International Society of Hypertension Global Hypertension Practice Guidelines. *Hypertension* 2020;75(6):1334–1357. https://pubmed.ncbi.nlm.nih.gov/32370572/ (summary: https://www.aafp.org/pubs/afp/issues/2021/0615/p763.html)
+2. Goyal A et al. Factors affecting seasonal changes in blood pressure in North India: a population based four-seasons study. *Indian Heart J* 2018;70(3):360–367. https://pmc.ncbi.nlm.nih.gov/articles/PMC6034019
+3. Fu SH, Gasparrini A, Rodriguez PS, Jha P. Mortality attributable to hot and cold ambient temperatures in India: a nationally representative case-crossover study. *PLOS Medicine* 2018. https://pmc.ncbi.nlm.nih.gov/articles/PMC6057641
+4. Alperovitch A et al. Relationship between blood pressure and outdoor temperature in a large sample of elderly individuals: the Three-City study. *Arch Intern Med* 2009;169(1):75–80. https://pubmed.ncbi.nlm.nih.gov/19139327/
