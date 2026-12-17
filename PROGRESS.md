@@ -4,6 +4,8 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**10:32**: Hourly Bedrock check: still "Operation not allowed".
+
 **Telegram live**: the user created @DhoopSubahBot and stored the token in SSM with `scripts/telegram-setup.ps1` (the token never entered chat or git). Webhook set with a secret header (requests without it get 403), commands registered, stack redeployed with the bot username for family links. getWebhookInfo: no errors, 0 pending. Next: the user sends /start to test the full flow on a real phone.
 
 **09:32**: Hourly Bedrock check: still "Operation not allowed" (amazon.nova-lite-v1:0, ap-southeast-2). The Rekognition fallback keeps the photo path working.
