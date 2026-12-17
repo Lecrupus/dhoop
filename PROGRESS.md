@@ -100,3 +100,8 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - `tools/film/cut.py` builds the cut, the burned-in captions and `docs/demo-script.md` from one edit list. Narration: Polly Kajal en-IN (AI voice, disclosed on the closing card and in the README).
 - Reset our own network's `/api/try` daily counter once (41/40 used by testing); the cap itself is unchanged.
 - Next: re-voice in a team member's voice; real-mornings numbers on the tally (Sun); optional fresh Telegram take of the new dizzy flow.
+
+## 20:25 IST: demo video, draft 2 (2:49.8)
+- Added a DweepLakhsa intro (title card, fade in) and outro ("धूप आने दीजिए", live URL, @DhoopSubahBot, team, AI-voice note, fade out).
+- Removed the pauses: cards now fit their narration (`fit`), clip ends trimmed to the last line, lines within a segment chain instead of waiting. The one-take Step Functions shot stays unbroken; its waits are now narrated (task token, re-alerts up to 4 times). Longest silence is now about 0.9 s, apart from the 1.2 s closing fade (was 9.1 s).
+- Consoles 15.0 s (rule: 15–25 s).
