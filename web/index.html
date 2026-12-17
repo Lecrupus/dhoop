@@ -1,2 +1,132 @@
-<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dhoop</title><body><h1>धूप</h1><p>Judge page is being built. API: <a href="/api/config">/api/config</a></p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dhoop: wait for the sun</title>
+<meta name="description" content="One photo of a home BP machine. Dhoop says, out loud in Hindi, whether to walk now, wait for the sun, or rest, and keeps alerting family until someone calls.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#try">Skip to the demo</a>
+<header class="top">
+  <div class="brand"><span class="sun" aria-hidden="true"></span><b>धूप</b> <span>Dhoop</span></div>
+  <button id="lang" class="chip" aria-pressed="false" data-en="हिंदी" data-hi="English">हिंदी</button>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="kicker" data-en="5:50 AM · 7°C · Patna" data-hi="सुबह 5:50 · 7° · पटना">5:50 AM · 7°C · Patna</p>
+    <h1 class="line-hi" lang="hi">पापा, धूप आने दीजिए।</h1>
+    <p class="lede" data-en="He sends one photo of his BP machine. Dhoop reads it, checks the hour-by-hour temperature, and tells him out loud in Hindi: walk now, wait for the sun, or rest. If it's dangerous, his family is alerted until someone calls him."
+       data-hi="वे BP मशीन की एक फ़ोटो भेजते हैं। धूप नंबर पढ़ती है, घंटे-घंटे का तापमान देखती है, और हिंदी में बोलकर बताती है: अभी जाइए, धूप का इंतज़ार कीजिए, या आराम कीजिए। ख़तरा हो तो परिवार को तब तक बताती रहती है जब तक कोई फ़ोन न कर ले।">He sends one photo of his BP machine. Dhoop reads it, checks the hour-by-hour temperature, and tells him out loud in Hindi: walk now, wait for the sun, or rest. If it's dangerous, his family is alerted until someone calls him.</p>
+    <a class="btn primary" href="#try" data-en="Try it now" data-hi="अभी आज़माइए">Try it now</a>
+  </section>
+
+  <section id="try" class="panel" aria-labelledby="try-h">
+    <h2 id="try-h" data-en="1 · A morning reading" data-hi="1 · सुबह की रीडिंग">1 · A morning reading</h2>
+    <p class="hint" data-en="Pick a sample, type numbers, or upload a photo of a BP screen. Time is set to 6:00 AM; the forecast is today's real one."
+       data-hi="एक सैंपल चुनिए, नंबर लिखिए, या BP स्क्रीन की फ़ोटो डालिए। समय सुबह 6 बजे माना गया है; मौसम आज का असली है।">Pick a sample, type numbers, or upload a photo of a BP screen. Time is set to 6:00 AM; the forecast is today's real one.</p>
+
+    <div class="samples" role="group" aria-label="Sample readings">
+      <button class="sample" data-typed="132,84,74"><b>132/84</b><span data-en="usual" data-hi="सामान्य">usual</span></button>
+      <button class="sample" data-typed="164,96,78"><b>164/96</b><span data-en="high" data-hi="ज़्यादा">high</span></button>
+      <button class="sample" data-typed="186,104,88"><b>186/104</b><span data-en="very high" data-hi="बहुत ज़्यादा">very high</span></button>
+    </div>
+    <p class="label-sample" data-en="Sample numbers, typed (not a photo). Real team photos are added as they're taken." data-hi="सैंपल नंबर, लिखे हुए (फ़ोटो नहीं)।">Sample numbers, typed (not a photo). Real team photos are added as they're taken.</p>
+
+    <details class="more-inputs">
+      <summary data-en="Type your own, or upload a photo" data-hi="अपने नंबर लिखिए, या फ़ोटो डालिए">Type your own, or upload a photo</summary>
+      <form id="typed-form" class="typed">
+        <label><span>SYS</span><input name="s" inputmode="numeric" pattern="\d{2,3}" required aria-label="Systolic"></label>
+        <label><span>DIA</span><input name="d" inputmode="numeric" pattern="\d{2,3}" required aria-label="Diastolic"></label>
+        <label><span>PUL</span><input name="p" inputmode="numeric" pattern="\d{2,3}" aria-label="Pulse"></label>
+        <button class="btn" type="submit" data-en="Check" data-hi="देखिए">Check</button>
+      </form>
+      <label class="upload btn"><input id="photo" type="file" accept="image/*" capture="environment">
+        <span data-en="📷 Photo of a BP screen" data-hi="📷 BP स्क्रीन की फ़ोटो">📷 Photo of a BP screen</span></label>
+      <p class="hint small" data-en="Photos are read by Amazon Bedrock and not stored by the demo." data-hi="फ़ोटो Amazon Bedrock पढ़ता है; डेमो उसे रखता नहीं।">Photos are read by Amazon Bedrock and not stored by the demo.</p>
+    </details>
+
+    <div class="where">
+      <label for="city" data-en="Where" data-hi="कहाँ">Where</label>
+      <select id="city"></select>
+      <label class="sym"><input type="checkbox" id="chest"> <span data-en="He also has chest pain" data-hi="सीने में दर्द भी है">He also has chest pain</span></label>
+    </div>
+  </section>
+
+  <section id="result" class="panel result" aria-live="polite" hidden>
+    <h2 data-en="2 · What Dhoop says" data-hi="2 · धूप क्या कहती है">2 · What Dhoop says</h2>
+    <div id="card" class="card">
+      <div class="card-top"><span id="card-icon" class="dot" aria-hidden="true"></span><h3 id="card-title" lang="hi"></h3></div>
+      <p id="card-hi" lang="hi" class="card-hi"></p>
+      <p id="card-en" class="card-en"></p>
+      <div class="card-actions">
+        <button id="play" class="btn"><span aria-hidden="true">▶</span> <span data-en="Hear it in Hindi" data-hi="हिंदी में सुनिए">Hear it in Hindi</span></button>
+        <span id="read-as" class="read-as"></span>
+      </div>
+      <audio id="audio" preload="auto"></audio>
+      <p class="disclaimer" lang="hi">धूप डॉक्टर नहीं है। <span lang="en">Dhoop is not a doctor; it never talks about medicine.</span></p>
+    </div>
+
+    <figure class="strip-wrap">
+      <figcaption><b data-en="Subah ki patti · the morning strip" data-hi="सुबह की पट्टी">Subah ki patti · the morning strip</b>
+        <span id="strip-note"></span></figcaption>
+      <div id="strip" class="strip" role="img" aria-label="Hourly temperature from 5 AM to 1 PM with the walk window"></div>
+      <p id="gain" class="gain"></p>
+    </figure>
+
+    <details id="trail-box" class="trail">
+      <summary data-en="How AWS powers this" data-hi="AWS यह कैसे करता है">How AWS powers this</summary>
+      <ol id="trail"></ol>
+      <p id="rules" class="rules"></p>
+    </details>
+  </section>
+
+  <section id="escalate" class="panel escalate" aria-live="polite" hidden>
+    <h2 data-en="3 · It doesn't stop until a human confirms" data-hi="3 · किसी इंसान के कहने तक रुकती नहीं">3 · It doesn't stop until a human confirms</h2>
+    <p class="hint" data-en="This is a real AWS Step Functions run. In real life he rests 15 minutes; the demo waits 20 seconds."
+       data-hi="यह असली AWS Step Functions रन है। असल में 15 मिनट आराम; डेमो में 20 सेकंड।">This is a real AWS Step Functions run. In real life he rests 15 minutes; the demo waits 20 seconds.</p>
+    <ol id="states" class="states"></ol>
+    <div id="recheck" class="recheck" hidden>
+      <p data-en="Dhoop is asking him for a new photo. Send the re-check:" data-hi="धूप नई फ़ोटो माँग रही है। दोबारा की रीडिंग भेजिए:">Dhoop is asking him for a new photo. Send the re-check:</p>
+      <button class="btn" data-re="184,102,86"><b>184/102</b> <span data-en="still high" data-hi="अब भी ज़्यादा">still high</span></button>
+      <button class="btn" data-re="148,92,80"><b>148/92</b> <span data-en="calmer" data-hi="कम हुआ">calmer</span></button>
+    </div>
+    <div id="phone" class="phone" hidden>
+      <p class="phone-top" data-en="Son's phone · Telegram" data-hi="बेटे का फ़ोन · Telegram">Son's phone · Telegram</p>
+      <div class="bubble" lang="hi">🔴 धूप अलर्ट<br><br>पापा का BP दोबारा भी सीमा से बाहर है (<span id="phone-bp"></span>)। कृपया उन्हें अभी फ़ोन कीजिए।<br>बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।</div>
+      <button id="ack" class="btn primary" lang="hi">✅ मैंने कॉल कर लिया</button>
+      <p class="hint small" data-en="No tap within 60 s → it alerts again (up to 4 times)." data-hi="60 सेकंड में बटन नहीं दबाया → फिर से अलर्ट (4 बार तक)।">No tap within 60 s → it alerts again (up to 4 times).</p>
+    </div>
+    <p id="esc-done" class="esc-done" hidden></p>
+  </section>
+
+  <section class="panel real" aria-labelledby="real-h">
+    <h2 id="real-h" data-en="Real mornings so far" data-hi="अब तक की असली सुबहें">Real mornings so far</h2>
+    <div id="stats" class="stats"></div>
+    <p id="stats-note" class="hint"></p>
+  </section>
+
+  <section class="panel honesty" aria-labelledby="h-h">
+    <h2 id="h-h" data-en="What's real, what's sample" data-hi="क्या असली है, क्या सैंपल">What's real, what's sample</h2>
+    <table>
+      <tr><th scope="row" data-en="Weather" data-hi="मौसम">Weather</th><td data-en="Real: today's hourly forecast (Open-Meteo)" data-hi="असली: आज का घंटेवार मौसम">Real: today's hourly forecast (Open-Meteo)</td></tr>
+      <tr><th scope="row" data-en="Decision, voice, escalation" data-hi="फ़ैसला, आवाज़, अलर्ट">Decision, voice, escalation</th><td data-en="Real: the same AWS code the Telegram bot runs" data-hi="असली: वही AWS कोड जो Telegram बॉट चलाता है">Real: the same AWS code the Telegram bot runs</td></tr>
+      <tr><th scope="row" data-en="Demo clock" data-hi="डेमो का समय">Demo clock</th><td data-en="Simulated: 6:00 AM, and 20 s instead of 15 min" data-hi="नकली: सुबह 6 बजे, और 15 मिनट की जगह 20 सेकंड">Simulated: 6:00 AM, and 20 s instead of 15 min</td></tr>
+      <tr><th scope="row" data-en="Sample readings" data-hi="सैंपल रीडिंग">Sample readings</th><td data-en="Sample numbers. The son's phone is a mock-up showing the real alert text" data-hi="सैंपल नंबर। फ़ोन एक नमूना है, जिसमें असली अलर्ट का संदेश है">Sample numbers. The son's phone is a mock-up showing the real alert text</td></tr>
+      <tr><th scope="row" data-en="Real mornings" data-hi="असली सुबहें">Real mornings</th><td data-en="Real: team members' fathers and grandfathers, with consent, Fri 18 – Sun 20 Dec" data-hi="असली: टीम के पिता और दादा, सहमति से, 18–20 दिसंबर">Real: team members' fathers and grandfathers, with consent, Fri 18 – Sun 20 Dec</td></tr>
+    </table>
+  </section>
+</main>
+
+<footer class="foot">
+  <p lang="hi">धूप डॉक्टर नहीं है। सीने में दर्द, साँस फूलना, एक तरफ़ कमज़ोरी: अभी 112।</p>
+  <p id="foot-meta">Region ap-southeast-2 · Weather: Open-Meteo.com (CC BY 4.0) · Winter Hacks 2026 · Team DweepLakhsa</p>
+</footer>
+<script src="/app.js" defer></script>
+</body>
+</html>

@@ -37,8 +37,9 @@ def ask_recheck(token: str, inp: dict, deps: Deps) -> dict:
 
 def alert_family(token: str, inp: dict, deps: Deps) -> dict:
     n = (inp.get("attempts") or {}).get("n", 0)
+    latest = (inp.get("recheck") or {}).get("reading") or inp.get("reading")   # the re-check, if there was one
     if inp["channel"] == "web":
-        deps.store.update_demo(inp["demo_id"], state="family_alerted", ack_token=token, alerts=n + 1)
+        deps.store.update_demo(inp["demo_id"], state="family_alerted", ack_token=token, alerts=n + 1, reading=latest)
         return {"ok": True}
     elder = inp["user"]
     prof = deps.store.get_profile(elder) or {}
@@ -58,7 +59,7 @@ def alert_family(token: str, inp: dict, deps: Deps) -> dict:
             continue
         rel = (fam.get("watching") or {}).get(elder, "आपके परिजन")
         what = ("ने ख़तरे वाली तकलीफ़ बताई है" if inp.get("level") == "emergency"
-                else f"का BP दोबारा भी सीमा से बाहर है ({inp.get('reading')})")
+                else f"का BP दोबारा भी सीमा से बाहर है ({latest})")
         deps.tg.send(fam["chat_id"],
                      f"🔴 धूप अलर्ट{again}\n\n{rel} {what}। कृपया उन्हें अभी फ़ोन कीजिए।\n"
                      "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।",
