@@ -14,6 +14,13 @@ RECHECK_HI = "⏰ पंद्रह मिनट हो गए। कृपय�
 WALK_SAFETY_HI = ("रास्ते में चक्कर, सीने में दर्द या साँस फूले, तो रुकिए, बैठिए, और नीचे 🆘 दबाइए। "
                   "लौटकर '🏠 लौट आया' दबाइए।")
 
+DEMO_TAG = "\n\n🎬 डेमो टाइमर: समय छोटा किया गया है (असली में मिनट)।"
+
+
+def _tag(inp: dict) -> str:
+    return DEMO_TAG if inp.get("demo_speed") else ""
+
+
 # What the family is told, by why the alert started.
 FAMILY_WHY = {
     "red": "का BP दोबारा भी सीमा से बाहर है ({reading})",
@@ -50,7 +57,7 @@ def ask_recheck(token: str, inp: dict, deps: Deps) -> dict:
     prof = deps.store.get_profile(inp["user"]) or {}
     deps.store.put_token(inp["user"], "RECHECK", token)
     if prof.get("chat_id"):
-        deps.tg.send(prof["chat_id"], RECHECK_HI)
+        deps.tg.send(prof["chat_id"], RECHECK_HI + _tag(inp))
         _say(deps, prof["chat_id"], RECHECK_HI[2:])
     return {"ok": True}
 
@@ -73,13 +80,13 @@ def ask(kind: str, token: str, inp: dict, deps: Deps) -> dict:
         else:
             text = "🚶 वॉक पर जाइए, गरम कपड़े पहनकर। "
         text += WALK_SAFETY_HI
-        deps.tg.send(chat, text, buttons=[[("🏠 लौट आया", "back")], [("आज वॉक नहीं", "nowalk")]])
+        deps.tg.send(chat, text + _tag(inp), buttons=[[("🏠 लौट आया", "back")], [("आज वॉक नहीं", "nowalk")]])
         _say(deps, chat, text.lstrip("☀️🚶 ").replace("🆘", "मदद वाला बटन").replace("'🏠 लौट आया'", "लौट आया"))
     elif kind == "ok":
         why = {"walk_watch": "आपने अभी तक वॉक से लौटकर नहीं बताया।",
                "missed_checkin": "आज सुबह BP चेक नहीं हुआ।"}.get(inp.get("follow_up"), "")
         text = f"🙏 {why} क्या आप ठीक हैं? नीचे दबाइए, नहीं तो मैं आपके परिवार को बता दूँगी।"
-        deps.tg.send(chat, text, buttons=[[("👍 मैं ठीक हूँ", "ok_fine")], [("🆘 मदद चाहिए", "sos")]])
+        deps.tg.send(chat, text + _tag(inp), buttons=[[("👍 मैं ठीक हूँ", "ok_fine")], [("🆘 मदद चाहिए", "sos")]])
         _say(deps, chat, text[2:])
     return {"ok": True}
 
@@ -98,7 +105,7 @@ def family_message(inp: dict, rel: str, n: int) -> str:
     again = f" (दोबारा याद दिला रही हूँ: {n + 1})" if n else ""
     icon = "🟠" if reason in ("missed_checkin", "walk_silent") else "🔴"
     return (f"{icon} धूप अलर्ट{again}\n\n{rel} {why}। कृपया उन्हें अभी फ़ोन कीजिए।\n"
-            "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।")
+            "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।" + _tag(inp))
 
 
 def alert_family(token: str, inp: dict, deps: Deps) -> dict:

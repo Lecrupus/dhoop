@@ -351,3 +351,17 @@ def test_guard_starts_missed_checkin_only_when_no_reading_today(deps, monkeypatc
     n = len(deps.clients["sfn"].started)
     assert handlers._guard(key, deps.store.get_profile(key), deps)["checked_in"] is True
     assert len(deps.clients["sfn"].started) == n
+
+
+def test_demo_timers_need_a_test_profile_and_are_labelled(deps, monkeypatch):
+    from dhoop import flow
+    onboard(deps)
+    assert bot.handle_update(msg(ELDER, "/demo"), deps) == "demo_needs_test"
+    bot.handle_update(msg(ELDER, "/test"), deps)
+    assert bot.handle_update(msg(ELDER, "/demo"), deps) == "demo_on"
+    monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 18, 14, 0))   # filming in the afternoon
+    bot.handle_update(photo(ELDER, 124, 80, 70), deps)
+    inp = deps.clients["sfn"].started[-1]
+    assert inp["follow_up"] == "walk_watch" and inp["walk_timeout_s"] == 60 and inp["demo_speed"]
+    flow.handle({"action": "ask", "kind": "walk", "token": "t", "input": inp}, deps)
+    assert "🎬 डेमो टाइमर" in deps.tg.last(ELDER)

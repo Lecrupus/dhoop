@@ -83,6 +83,16 @@ def handle_update(update: dict, deps: Deps) -> str:
                 deps.store.bump({"elders_onboarded": 1}, sk="TEST")
         deps.tg.send(chat_id, "🧪 टेस्ट मोड चालू: आपकी रीडिंग असली बुज़ुर्गों की गिनती में नहीं जुड़ेंगी।")
         return "tester_on"
+    if text == "/demo" and prof:
+        if not prof.get("tester"):
+            deps.tg.send(chat_id, "डेमो टाइमर सिर्फ़ टेस्ट प्रोफ़ाइल के लिए हैं। पहले /test भेजिए।")
+            return "demo_needs_test"
+        prof["demo_speed"] = not prof.get("demo_speed")
+        deps.store.put_profile(key, prof)
+        deps.tg.send(chat_id, "🎬 डेमो टाइमर चालू: वॉक और जवाब के समय मिनटों से घटाकर सेकंड कर दिए गए हैं, "
+                              "हर संदेश पर लिखा रहेगा। बंद करने के लिए फिर /demo भेजिए।" if prof["demo_speed"]
+                     else "डेमो टाइमर बंद: असली समय वापस।")
+        return "demo_on" if prof["demo_speed"] else "demo_off"
     if text == "/family":
         if prof and prof.get("step") == "done":
             return _send_family_link(chat_id, key, deps)
@@ -281,7 +291,8 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
     elif dec["follow_up"] in ("recheck_15m", "escalate_now"):
         _release_pending(key, deps, "new_reading")
         _start_followup(key, dec, rd, now, deps, prof=prof)
-    elif dec["level"] in (d.GREEN, d.YELLOW) and dec["walk_after_hour"] is not None and 4 <= now.hour < 12:
+    elif dec["level"] in (d.GREEN, d.YELLOW) and dec["walk_after_hour"] is not None and (
+            4 <= now.hour < 12 or prof.get("demo_speed")):
         _release_pending(key, deps, "new_reading")     # one walk watch at a time
         _start_followup(key, {**dec, "follow_up": "walk_watch"}, rd, now, deps, prof=prof)
     return "decision:" + dec["level"]
@@ -335,7 +346,7 @@ def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str
     walk_minutes = int(prof.get("walk_minutes") or 45)
     start_h = wh if (wh is not None and wh > now.hour) else now.hour
     start_m = 0 if (wh is not None and wh > now.hour) else now.minute
-    return {"user": user, "channel": channel, "follow_up": dec["follow_up"], "level": dec["level"],
+    payload = {"user": user, "channel": channel, "follow_up": dec["follow_up"], "level": dec["level"],
             "reading": f"{rd['systolic']}/{rd['diastolic']}",
             "recheck_wait_s": 20 if demo else 900,          # rest before re-measuring
             "recheck_timeout_s": 120 if demo else 1200,     # no new photo in time -> family
@@ -344,8 +355,13 @@ def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str
             "walk_timeout_s": (walk_minutes + 20) * 60,     # not back from the walk -> "are you OK?"
             "ok_timeout_s": 600,                            # no answer to "are you OK?" -> family
             "walk_at": walk_at, "temp_at_walk_c": dec.get("temp_at_walk_c"),
+            "demo_speed": bool(prof.get("demo_speed")),
             "walk_time_hi": f"{start_h % 12 or 12}:{start_m:02d}",
             "attempts": {"n": 0}, "demo_id": demo_id, **extra}
+    if payload["demo_speed"]:     # test profiles filming the video only; labelled on every message
+        payload.update(recheck_wait_s=20, recheck_timeout_s=90, ack_timeout_s=60, confirm_timeout_s=30,
+                       walk_timeout_s=60, ok_timeout_s=40, walk_at=None)
+    return payload
 
 
 def _start_followup(key, dec: dict, rd: dict, now: datetime, deps: Deps, prof: Optional[dict] = None, **extra):
