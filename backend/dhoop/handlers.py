@@ -28,7 +28,7 @@ def _clients() -> dict:
     cfg = Config(retries={"max_attempts": 2, "mode": "standard"}, connect_timeout=3, read_timeout=20)
     return {name: boto3.client(svc, region_name=REGION, config=cfg) for name, svc in (
         ("bedrock", "bedrock-runtime"), ("rekognition", "rekognition"), ("polly", "polly"), ("s3", "s3"),
-        ("sfn", "stepfunctions"), ("scheduler", "scheduler"), ("ssm", "ssm"))}
+        ("sfn", "stepfunctions"), ("scheduler", "scheduler"), ("ssm", "ssm"), ("transcribe", "transcribe"))}
 
 
 @lru_cache(maxsize=4)

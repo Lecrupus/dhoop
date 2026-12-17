@@ -4,6 +4,8 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**08:55**: Added voice notes: Telegram voice → S3 → Transcribe hi-IN → symptom phrases → confirm buttons → R1 emergency only on his tap. Verified live: a Polly-made test clip "आज सुबह से मेरे सीने में दर्द है" transcribed word for word in 6 s. 76 unit tests pass. Bedrock still blocked; hourly re-check is scheduled.
+
 **08:45**: Whole loop deployed and verified live on AWS, except Bedrock (still "Operation not allowed" at 08:43) and the Telegram token (waiting for the user).
 - Shipped: decision engine (rules R1–R6, 33 tests); reader (Bedrock JSON + schema check + retry + fallback model + Rekognition); Polly Kajal voice; Telegram bot (Hindi consent, location, walk time, usual BP, family link, photo check, symptoms, /delete); Step Functions follow-up (re-check → alert family → re-alert ×4 → ack); EventBridge Scheduler nudges; DynamoDB single table; S3 7-day photos; SSM secrets; CloudWatch dashboard + EMF metrics; judge page with morning strip and live escalation. 68 unit/flow tests pass.
 - Live URL: https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/

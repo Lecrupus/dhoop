@@ -10,6 +10,7 @@ flowchart LR
   WH -->|photo, 7-day expiry| S3[(S3)]
   WH -->|reads the screen| BR[Bedrock<br/>Nova Lite → Nova Pro]
   BR -.->|unavailable / unsure| RK[Rekognition DetectText]
+  WH -->|Hindi voice note| TR[Transcribe hi-IN]
   WH -->|hourly temperature| OM[Open-Meteo]
   WH -->|rules R1–R6| DEC{{decide.py<br/>pure code}}
   DEC -->|Hindi| PO[Polly Kajal]
@@ -37,6 +38,7 @@ flowchart LR
 |---|---|---|
 | **Amazon Bedrock** (Converse, vision) | *reads* the BP machine's screen into schema-checked JSON with a confidence | `backend/dhoop/reader.py` |
 | **Amazon Rekognition** DetectText | *reads* as a fallback when Bedrock is unavailable or unsure | `reader.py` |
+| **Amazon Transcribe** (hi-IN) | *hears* a Hindi voice note ("seene mein dard hai"); code spots warning symptoms and he confirms with a button | `symptoms.py`, `bot.py` → `_hear` |
 | **AWS Lambda** (arm64, Python 3.12) | *decides*, with plain rules, never AI | `decide.py`, `handlers.py` |
 | **Amazon Polly** (Kajal, neural, hi-IN) | *speaks* the decision in Hindi | `voice.py` |
 | **AWS Step Functions** (Standard) | *follows up and escalates* until a human confirms | `infra/followup.asl.json` |
@@ -56,7 +58,8 @@ flowchart LR
 4. **Never guess a digit.** The reader asks for JSON with `confidence` and a `problem` field. The schema is validated, a bad reply is retried once, then the fallback model is tried, then Rekognition. Below 0.80 confidence, or impossible numbers, he's asked for a new photo or to type the numbers. *Rejected:* best-effort parsing of free text.
 5. **In-region models only** (see Region).
 6. **Pseudonymous keys.** People are keyed by a salted SHA-256 of their Telegram ID. The chat ID is kept as an attribute, because we must reply to it. Location is rounded to 0.1° (about 10 km).
-7. **The judge demo runs the production code.** `/api/try` calls the same `pipeline.run_check` as the bot. Its escalation is a real Step Functions execution on a shorter clock (20 s instead of 15 min), labelled in the UI.
+7. **Heard symptoms are confirmed, never acted on directly.** Transcribe can mishear, and "dard nahi hai" contains "dard". A voice note only produces buttons ("हाँ: सीने में दर्द" / "नहीं"); his tap triggers R1. *Rejected:* auto-escalating on a keyword match, which would cause false family alarms, and asking an LLM to judge negation, which would put AI in the safety decision.
+8. **The judge demo runs the production code.** `/api/try` calls the same `pipeline.run_check` as the bot. Its escalation is a real Step Functions execution on a shorter clock (20 s instead of 15 min), labelled in the UI.
 
 ## Privacy and safety
 

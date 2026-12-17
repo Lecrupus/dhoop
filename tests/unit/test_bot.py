@@ -209,3 +209,51 @@ def test_delete_erases_everything(deps):
     assert bot.handle_update(msg(ELDER, "/delete"), deps) == "deleted"
     assert deps.store.get_profile(deps.key(ELDER)) is None
     assert deps.store.recent_readings(deps.key(ELDER)) == []
+
+
+class FakeTranscribe:
+    def __init__(self, text):
+        self.text, self.jobs = text, {}
+
+    def start_transcription_job(self, **kw):
+        assert kw["LanguageCode"] == "hi-IN" and kw["MediaFormat"] == "ogg"
+        self.jobs[kw["TranscriptionJobName"]] = kw
+
+    def get_transcription_job(self, TranscriptionJobName):
+        return {"TranscriptionJob": {"TranscriptionJobStatus": "COMPLETED"}}
+
+
+class FakeS3:
+    def __init__(self, transcribe):
+        self.objects, self.tr = {}, transcribe
+
+    def put_object(self, Bucket, Key, Body, **kw):
+        self.objects[Key] = Body
+
+    def get_object(self, Bucket, Key):
+        return {"Body": io.BytesIO(json.dumps({"results": {"transcripts": [{"transcript": self.tr.text}]}}).encode())}
+
+
+def _voice_deps(deps, text):
+    tr = FakeTranscribe(text)
+    deps.clients.update({"transcribe": tr, "s3": FakeS3(tr)})
+    deps.cfg["bucket"] = "b"
+    return deps
+
+
+def test_voice_note_with_symptom_asks_to_confirm_and_never_auto_escalates(deps):
+    onboard(deps)
+    _voice_deps(deps, "आज सुबह से सीने में दर्द है और साँस फूल रही है")
+    assert bot.handle_update(msg(ELDER, voice={"file_id": "v1"}), deps) == "heard:chest_pain,breathless"
+    assert deps.clients["sfn"].started == []                       # nothing escalated yet
+    codes = [b[0][1] for b in deps.tg.buttons(ELDER)]
+    assert codes == ["s_chest_pain", "s_breathless", "s_none"]
+    assert bot.handle_update(tap(ELDER, "s_chest_pain"), deps) == "decision:emergency"
+    assert deps.clients["sfn"].started[-1]["follow_up"] == "escalate_now"
+
+
+def test_voice_note_without_symptoms_offers_the_button(deps):
+    onboard(deps)
+    _voice_deps(deps, "आज ठंड बहुत है")
+    assert bot.handle_update(msg(ELDER, voice={"file_id": "v2"}), deps) == "heard:none"
+    assert "मैंने सुना" in deps.tg.last(ELDER)

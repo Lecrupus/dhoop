@@ -112,9 +112,7 @@ def handle_update(update: dict, deps: Deps) -> str:
     if typed:
         return _check(chat_id, key, prof, deps, typed=typed)
     if msg.get("voice"):
-        deps.tg.send(chat_id, "आवाज़ वाला संदेश अभी नहीं समझ पाती। कोई तकलीफ़ हो तो नीचे बटन दबाइए।",
-                     buttons=[[("😣 कोई तकलीफ़ है", "sym")]])
-        return "voice_unsupported"
+        return _hear(chat_id, key, msg["voice"]["file_id"], deps)
     deps.tg.send(chat_id, HELP_HI)
     return "help"
 
@@ -335,6 +333,33 @@ def _emergency(chat_id, key, prof, code: str, last: Optional[dict], deps: Deps) 
     rd = {"systolic": last["systolic"], "diastolic": last["diastolic"]} if last else {"systolic": "?", "diastolic": "?"}
     _start_followup(key, dec, rd, pipeline.now_ist(), deps)
     return "decision:emergency"
+
+
+def _hear(chat_id, key, file_id: str, deps: Deps) -> str:
+    """Voice note -> Transcribe (hi-IN) -> possible symptoms -> he confirms with a button."""
+    from . import symptoms
+    tr, s3 = deps.clients.get("transcribe"), deps.clients.get("s3")
+    if tr is None or s3 is None or not deps.cfg.get("bucket"):
+        deps.tg.send(chat_id, "आवाज़ वाला संदेश अभी नहीं समझ पाती। कोई तकलीफ़ हो तो नीचे बटन दबाइए।",
+                     buttons=[[("😣 कोई तकलीफ़ है", "sym")]])
+        return "voice_unsupported"
+    deps.tg.send(chat_id, "🎧 सुन रही हूँ…")
+    text = symptoms.transcribe_voice(deps.tg.download_file(file_id), s3=s3, transcribe=tr,
+                                     bucket=deps.cfg["bucket"], key=key)
+    pipeline.log("heard", ok=text is not None, chars=len(text or ""))
+    if not text:
+        deps.tg.send(chat_id, "आवाज़ साफ़ नहीं सुन पाई। कोई तकलीफ़ हो तो नीचे दबाइए।",
+                     buttons=[[("😣 कोई तकलीफ़ है", "sym")]])
+        return "heard:nothing"
+    found = symptoms.find_symptoms(text)
+    if not found:
+        deps.tg.send(chat_id, f"मैंने सुना: “{text}”\n\nकोई ख़तरे वाली तकलीफ़ नहीं सुनाई दी। तकलीफ़ हो तो नीचे दबाइए।",
+                     buttons=[[("😣 कोई तकलीफ़ है", "sym")]])
+        return "heard:none"
+    rows = [[(f"हाँ: {d.SYMPTOMS[c]}", f"s_{c}")] for c in found]
+    rows.append([("❌ नहीं, ऐसा कुछ नहीं", "s_none")])
+    deps.tg.send(chat_id, f"मैंने सुना: “{text}”\n\nक्या आपको यह तकलीफ़ है? दबाइए:", buttons=rows)
+    return "heard:" + ",".join(found)
 
 
 # -- buttons ------------------------------------------------------------------

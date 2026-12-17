@@ -18,7 +18,7 @@
 | Idea & impact | A 60-plus man in Bihar at 5:50 AM in a cold wave; cited winter-BP and cold-mortality figures; real elders' mornings, Fri–Sun (live tiles on the page) |
 | Built on AWS | Bedrock reads, Polly speaks, Step Functions escalates, EventBridge wakes, DynamoDB remembers, CloudWatch records; consoles at video 2:00–2:25 |
 | Design & usability | Zero-login demo, phone-first, Hindi voice and toggle, morning strip as the signature visual |
-| Execution | 68 unit and flow tests (Playwright on the live URL: [ADD]), one-command IaC deploy, real Step Functions demo, labelled fallbacks |
+| Execution | 76 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
 | Demo video | [ADD LINK] |
 
 ## The problem
@@ -32,7 +32,7 @@ What the elders who used it said: [ADD: word-for-word quotes, with permission, S
 
 ## What it does: the loop
 - **Wake:** EventBridge Scheduler sends "BP check kar lijiye 🙏" 15 min before his usual walk.
-- **Measure:** he sends a photo of the BP screen. Bedrock reads systolic, diastolic and pulse as JSON with a confidence; if unsure, it asks for a retake. Nothing is guessed.
+- **Measure:** he sends a photo of the BP screen (or a Hindi voice note about how he feels: Transcribe hears it, and he confirms any warning symptom by button). Bedrock reads systolic, diastolic and pulse as JSON with a confidence; if unsure, it asks for a retake. Nothing is guessed.
 - **Decide:** plain code, not AI. ISH 2020 bands + warning symptoms + today's hourly temperature + his own normal → 🟢 walk now / 🟡 wait for the sun until HH:00 / 🔴 rest and re-measure / 🚨 call 112. See [docs/rules.md](docs/rules.md).
 - **Act:** a Hindi voice reply (Polly, Kajal) and a colour card.
 - **Verify:** 🔴 → re-check in 15 min → still red, or no photo → family alerted, re-alerted every 15 min until someone taps "Maine call kar liya". 🟡 → at the warm hour: "Kya aapne dhoop ka intezaar kiya?"
@@ -42,6 +42,7 @@ What the elders who used it said: [ADD: word-for-word quotes, with permission, S
 |---|---|---|---|
 | Amazon Bedrock (Nova Lite → Nova Pro) | reads the BP machine | [ADD time] | `backend/dhoop/reader.py` |
 | Amazon Rekognition | fallback reader | | `reader.py` |
+| Amazon Transcribe (hi-IN) | hears a Hindi voice note for warning symptoms (he confirms by button) | | `backend/dhoop/symptoms.py` |
 | AWS Lambda | decides (rules R1–R6) | | `backend/dhoop/decide.py` |
 | Amazon Polly (Kajal, hi-IN) | speaks Hindi | | `backend/dhoop/voice.py` |
 | AWS Step Functions | re-checks and escalates until a human confirms | | `infra/followup.asl.json` |
@@ -63,7 +64,7 @@ Architecture, decisions and rejected alternatives: [ARCHITECTURE.md](ARCHITECTUR
 | Reading accuracy | [ADD METRIC] exact on [ADD METRIC] real photos (see eval/) |
 
 ## Engineering
-68 tests (`python -m pytest`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
+76 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
 
 ## Built with
 **AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team; skills: hackathon-playbook, impeccable [ADD others used]. The Hindi voice in the product is Amazon Polly. [ADD: AI voice in the video, if any.]

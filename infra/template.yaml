@@ -106,8 +106,12 @@ Resources:
           Properties: {ApiId: !Ref Api, Method: POST, Path: /telegram}
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref Table}
-        - S3WritePolicy: {BucketName: !Ref PhotoBucket}
+        - S3CrudPolicy: {BucketName: !Ref PhotoBucket}
         - Statement:
+            - Sid: HearHindiVoiceNote   # Transcribe job APIs don't support resource-level scoping
+              Effect: Allow
+              Action: [transcribe:StartTranscriptionJob, transcribe:GetTranscriptionJob]
+              Resource: "*"
             - Sid: ReadBpScreen
               Effect: Allow
               Action: [bedrock:InvokeModel]
