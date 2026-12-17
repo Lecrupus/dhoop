@@ -1,0 +1,86 @@
+{
+  "title": "Choose the visual world for Dhoop",
+  "question": "The roll assigned the Inland Letter Card. Keep it, take an alternate, or re-roll.",
+  "options": [
+    {
+      "id": "assigned", "kind": "assigned", "label": "Inland Letter Card", "kicker": "THE ROLL",
+      "lineage": "India Post inland letter card: pale-blue folded sheet, printed stamp, ruled lines, rubber postmark",
+      "thesis": "Every morning's answer is a letter addressed to Papa, stamped with the hour it is safe to go out.",
+      "palette": ["#c9d9e8", "#24477e", "#e07b1f", "#4a3b72", "#fbfaf6"],
+      "materials": ["folded blue letter stock", "printed postage stamp", "violet rubber postmark", "ruled writing lines"],
+      "viewport": "The page opens as an unfolded inland letter. Salutation on the ruled lines: 'पापा, धूप आने दीजिए।'. The stamp corner is today's real forecast stamp. Where the letter body begins sits the working action: '📷 BP मशीन की फ़ोटो' plus three sample readings. After a check, Dhoop's answer is written into the body and a round postmark lands with the walk time and temperature (for example 8:00 · 13.9°).",
+      "risk": "Turns nostalgic or 'sarkari' if the paper becomes costume; the letter has to stay a working form with big Hindi and one clear action.",
+      "raised": [
+        {"from": "challenger-breton", "raise": "Every component is built from one keylined unit, like the card's printed address boxes, so reading, forecast and alert share one ruled grammar."},
+        {"from": "challenger-oscilloscope", "raise": "The hourly forecast sits on one honest scale with fixed degree ticks, never a decorative bar chart."},
+        {"from": "challenger-depot-blind", "raise": "Failure states are designed first-class: an unreadable photo or failed alert shows exactly where it stopped and what to do."},
+        {"from": "challenger-sleeping-city", "raise": "One authored moment only: the postmark stamping down when the answer arrives."}
+      ]
+    },
+    {
+      "id": "model-pick", "kind": "pick", "label": "Chhath dawn at the ghat", "kicker": "IMPECCABLE’S PICK",
+      "lineage": "Bihar's sunrise ritual: waiting at the river for the first sun",
+      "thesis": "Waiting for the sun is already Bihar's most loved morning ritual; Dhoop is that patience, made safe.",
+      "palette": ["#1f2b44", "#f2a33a", "#f7d27a", "#c94f2a", "#eef0f2"],
+      "materials": ["river mist", "brass and bamboo soop", "low saffron sun"],
+      "viewport": "A dawn horizon band where the sun's height is the hourly forecast; the answer appears as the moment the sun clears the mist.",
+      "risk": "The literal reading of 'Dhoop' and close to where most runs land; using a religious ritual as visual material needs care."
+    },
+    {
+      "id": "challenger-yellow", "kind": "challenger", "catalogId": "wayfinding-cartography-signage-terminal-yellow-wayfinding",
+      "label": "Terminal yellow wayfinding", "verdict": "competitive",
+      "lineage": "airport overhead sign bands",
+      "thesis": "Only the next decision, monumental: 'वॉक: 8:00 के बाद · 13.9°'.",
+      "palette": ["#ffd200", "#111111", "#ffffff"],
+      "materials": ["enamel sign bands", "white pictograms on black"],
+      "viewport": "One yellow band with the next decision at gate-number scale; inputs and forecast below as the corridor.",
+      "case": "Fuses cleanly and wins on clarity; loses on identification, because Bihar elders do not live in airports.",
+      "risk": "Reads as a transit app."
+    },
+    {
+      "id": "challenger-breton", "kind": "challenger", "catalogId": "design-canon-breton-ornament-program",
+      "label": "Regional ornament plate book", "verdict": "declined",
+      "palette": ["#6b6f73", "#e9e1cf", "#a6342a"], "materials": ["keyline plate units"],
+      "case": "Fuses poorly: neither elders nor judges read Dhoop as an ornament system.",
+      "kept": "One keylined unit grammar for every component."
+    },
+    {
+      "id": "challenger-sleeping-city", "kind": "challenger", "catalogId": "dream-surreal-impossible-worlds-sleeping-city-fold",
+      "label": "Sleeping city fold", "verdict": "declined",
+      "palette": ["#14213d", "#e9c46a"], "materials": ["quilt seams", "embroidered lights"],
+      "case": "Fuses poorly: dreamlike imagery blurs a safety answer.",
+      "kept": "A single authored night-to-morning moment."
+    },
+    {
+      "id": "challenger-clay", "kind": "challenger", "catalogId": "clay-ceramics-fracture-coiled-earth-tower",
+      "label": "Coiled earth tower", "verdict": "declined",
+      "palette": ["#b5562f", "#5a3a26", "#efe6da"], "materials": ["clay coils"],
+      "case": "Fuses poorly: no link to mornings, BP or family.",
+      "kept": "Text measured in horizontal courses."
+    },
+    {
+      "id": "challenger-oscilloscope", "kind": "challenger", "catalogId": "scientific-notation-oscilloscope-signal-bench",
+      "label": "Oscilloscope bench", "verdict": "declined",
+      "palette": ["#0b0f0c", "#5dff8a", "#ffb000"], "materials": ["phosphor trace"],
+      "case": "Fuses poorly: a lab instrument frightens elders.",
+      "kept": "Everything measured on one honest graticule."
+    },
+    {
+      "id": "challenger-depot-blind", "kind": "challenger", "catalogId": "operate-c-depot-blind-courses",
+      "label": "Depot destination blind", "verdict": "declined",
+      "palette": ["#1f4d3a", "#f2c230", "#efe9dc"], "materials": ["dyed duck cloth"],
+      "case": "Fuses poorly: a monitoring blind suits operators, not a worried family.",
+      "kept": "Fault states designed as carefully as success."
+    }
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "canon": true,
+  "canonCard": {
+    "kind": "canon", "label": "Wellness companion standard (your brief's palette)",
+    "thesis": "A warm consumer wellness app: off-white ground, amber primary, navy text, soft cards, sunrise accent.",
+    "palette": ["#faf7f0", "#d97706", "#172033", "#ffffff"],
+    "materials": ["clean cards", "subtle sunrise gradient", "Manrope + Noto Sans Devanagari"],
+    "viewport": "Headline 'पापा, धूप आने दीजिए।' over a short line, 'Try Dhoop' and Telegram buttons, product screenshot beside it.",
+    "risk": "Looks like many wellness apps; the safety mechanism has to carry the distinction."
+  }
+}

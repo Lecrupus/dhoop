@@ -105,3 +105,17 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - Added a DweepLakhsa intro (title card, fade in) and outro ("धूप आने दीजिए", live URL, @DhoopSubahBot, team, AI-voice note, fade out).
 - Removed the pauses: cards now fit their narration (`fit`), clip ends trimmed to the last line, lines within a segment chain instead of waiting. The one-take Step Functions shot stays unbroken; its waits are now narrated (task token, re-alerts up to 4 times). Longest silence is now about 0.9 s, apart from the 1.2 s closing fade (was 9.1 s).
 - Consoles 15.0 s (rule: 15–25 s).
+
+## 00:05 IST Fri 18 Dec: website makeover + safety audit
+- Redesigned the judge page from the user's makeover brief, using the design skill. Product record is in `PRODUCT.md`. The user chose the "Inland Letter Card" direction on the decision page: blue letter stock, navy print, one saffron forecast stamp showing today's real 6 AM temperature, and a violet postmark that lands on the answer.
+- Headline changed by the user to "A little sunlight. A little reassurance." / "थोड़ी धूप, थोड़ा सुकून।".
+- The answer comes first, with separate SYS/DIA/PULSE fields and a "fix numbers" action that re-checks with typed values. There is one next action, a big voice button, and the forecast on one honest temperature scale with usual vs warmer times. The family loop is a timestamped Step Functions timeline with the retry limit and the unresolved outcome. AWS details sit in a separate "For judges" section with live values. Metrics show an honest pre-pilot state.
+- States tested: photo (Bedrock 147/106/92), unreadable photo, network failure, daily limit, red + family alert + tap. 360/390/768/1024/1440 px, no overflow. Design detector clean.
+- Finish reviewer: first pass "fix" (8 items), all resolved on the second pass, "ship".
+- Safety audit `docs/safety-audit.md`:
+  - evening "walk now" fixed (`R6_TOO_LATE`, uses the existing 16:00 limit);
+  - the elder is no longer told the family "called"; he is told they *say* they called;
+  - cards show one decimal, same as the chart.
+  - Clinical open items listed for a physician.
+- Tests: 129 unit; Playwright 10/10 live at 360 and 1280.
+- Reset our own network's daily demo counter again (55/40 used by testing).

@@ -161,7 +161,8 @@ def notify(kind: str, inp: dict, deps: Deps) -> dict:
     if not chat:
         return {"ok": False}
     if kind == "acked" and (inp.get("ack") or {}).get("acked"):
-        deps.tg.send(chat, "✅ आपके परिवार ने संदेश देख लिया है और फ़ोन किया है। आराम से बैठिए। 🙏")
+        deps.tg.send(chat, "✅ आपके परिवार ने संदेश देख लिया है और बताया है कि उन्होंने फ़ोन किया। "
+                           "फ़ोन न आया हो तो ख़ुद उन्हें फ़ोन कीजिए। आराम से बैठिए। 🙏")
     elif kind == "no_answer":
         deps.tg.send(chat, "परिवार से अभी जवाब नहीं आया। कृपया ख़ुद किसी अपने को फ़ोन कीजिए। "
                            "सीने में दर्द, साँस फूलना या चक्कर हो तो अभी 112 पर कॉल कीजिए।")

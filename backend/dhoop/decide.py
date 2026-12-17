@@ -209,7 +209,7 @@ def decide(reading: Reading,
                 level=YELLOW, rule="R5_COLD_NOW",
                 title_hi="आज बहुत ठंड है",
                 speech_hi=f"{_bp_speech(reading)} अभी बाहर {_deg(temp_now)} डिग्री है, और आज ज़्यादा गरमी नहीं होगी। आज घर के अंदर ही टहलिए।",
-                card_hi=f"BP {bp_text}{pulse_text}। अभी {_deg(temp_now)}°। आज {WARM_ENOUGH_C:g}° तक नहीं पहुँचेगा। घर के अंदर टहलिए।",
+                card_hi=f"BP {bp_text}{pulse_text}। अभी {_deg1(temp_now)}°। आज {WARM_ENOUGH_C:g}° तक नहीं पहुँचेगा। घर के अंदर टहलिए।",
                 title_en="Too cold all day",
                 detail_en=f"Now {temp_now:.1f}°C; no hour reaches {WARM_ENOUGH_C:g}°C before {LAST_WALK_HOUR}:00.",
                 temp_now_c=temp_now, rules_checked=checked)
@@ -217,8 +217,17 @@ def decide(reading: Reading,
                          lead_hi=f"अभी बाहर {_deg(temp_now)} डिग्री है, बहुत ठंड है।",
                          lead_en=f"Now {temp_now:.1f}°C, below {COLD_NOW_C:g}°C.")
 
-    # R6: walk now.
+    # R6: walk now, but only inside the morning-to-afternoon window every other rule uses.
     checked.append("R6_WALK_NOW")
+    if now_hour >= LAST_WALK_HOUR:
+        return Decision(
+            level=YELLOW, rule="R6_TOO_LATE",
+            title_hi="आज की वॉक का समय निकल गया",
+            speech_hi=f"{_bp_speech(reading)} अब शाम है, बाहर ठंड बढ़ेगी। आज बाहर वॉक मत कीजिए, घर के अंदर टहलिए। कल सुबह फिर BP की फ़ोटो भेजिए।",
+            card_hi=f"BP {bp_text}{pulse_text}। अब शाम है, बाहर ठंड बढ़ेगी। आज घर के अंदर टहलिए; कल सुबह फिर देखेंगे।",
+            title_en="Too late for an outdoor walk today",
+            detail_en=f"BP {bp_text} is in range, but it is after {LAST_WALK_HOUR}:00, when Dhoop never suggests an outdoor walk.",
+            temp_now_c=temp_now, rules_checked=checked)
     temp_words = f" अभी बाहर {_deg(temp_now)} डिग्री है।" if temp_now is not None else ""
     return Decision(
         level=GREEN, rule="R6_WALK_NOW",
@@ -269,6 +278,11 @@ def _deg(t: Optional[float]) -> str:
     return "?" if t is None else str(round(t))
 
 
+def _deg1(t) -> str:
+    """Written cards: one decimal, the same figure the chart and the postmark show. Speech keeps whole degrees."""
+    return "?" if t is None else f"{t:.1f}"
+
+
 def _red(reading: Reading, rule: str, is_recheck: bool, checked: list,
          reason_hi: str, reason_en: str) -> Decision:
     bp_text = f"{reading.systolic}/{reading.diastolic}"
@@ -300,7 +314,7 @@ def _wait_for(reading: Reading, rule: str, warm: HourTemp, now_hour: int,
             title_hi="धूप है: धीरे और कम देर चलिए",
             speech_hi=(f"{_bp_speech(reading)} {lead_hi} अभी धूप है, {_deg(warm.temp_c)} डिग्री। "
                        f"वॉक पर जा सकते हैं, पर आज धीरे और कम देर चलिए। गरम कपड़े पहनकर जाइए। {FEEL_FINE_HI}"),
-            card_hi=f"BP {bp_text}। {lead_hi} अभी धूप है ({_deg(warm.temp_c)}°): वॉक अभी, धीरे और कम देर। {FEEL_FINE_HI}",
+            card_hi=f"BP {bp_text}। {lead_hi} अभी धूप है ({_deg1(warm.temp_c)}°): वॉक अभी, धीरे और कम देर। {FEEL_FINE_HI}",
             title_en="Warm now: walk, but gently and shorter",
             detail_en=f"{lead_en} It is already ≥ {WARM_ENOUGH_C:g}°C ({warm.temp_c:.1f}°C), so no wait.",
             walk_after_hour=warm.hour, temp_now_c=temp_now, temp_at_walk_c=warm.temp_c,
@@ -312,7 +326,7 @@ def _wait_for(reading: Reading, rule: str, warm: HourTemp, now_hour: int,
         title_hi="धूप आने दीजिए",
         speech_hi=(f"{_bp_speech(reading)} {lead_hi} धूप आने दीजिए। {when_hi} वॉक पर जाइए, "
                    f"तब {_deg(warm.temp_c)} डिग्री होगा। गरम कपड़े पहनकर जाइए। {FEEL_FINE_HI}"),
-        card_hi=f"BP {bp_text}। {lead_hi} वॉक: {when_card} ({_deg(warm.temp_c)}°)। {FEEL_FINE_HI}",
+        card_hi=f"BP {bp_text}। {lead_hi} वॉक: {when_card} ({_deg1(warm.temp_c)}°)। {FEEL_FINE_HI}",
         title_en=f"Wait for warmth: walk after {warm.hour:02d}:00",
         detail_en=f"{lead_en} First hour ≥ {WARM_ENOUGH_C:g}°C is {warm.hour:02d}:00 ({warm.temp_c:.1f}°C).",
         walk_after_hour=warm.hour, temp_now_c=temp_now, temp_at_walk_c=warm.temp_c,

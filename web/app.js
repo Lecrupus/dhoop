@@ -1,54 +1,94 @@
-// Dhoop judge page. Vanilla JS, no build step. Same API the bot's code runs behind.
+// Dhoop judge page. Vanilla JS, no build step. Same API the Telegram bot's code runs behind.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const SIM_HOUR = 6, FIRST = 5, LAST = 13;
-let lang = "en", lastResult = null, demoTimer = null;
-
-// ---------- language ----------
-function applyLang() {
-  document.documentElement.lang = lang === "hi" ? "hi" : "en";
-  $$("[data-en]").forEach(el => { el.textContent = el.dataset[lang]; });
-  $("#lang").setAttribute("aria-pressed", String(lang === "hi"));
-}
-$("#lang").addEventListener("click", () => { lang = lang === "en" ? "hi" : "en"; applyLang(); if (lastResult) render(lastResult); });
-const t = (en, hi) => (lang === "hi" ? hi : en);
+let lastResult = null, demoTimer = null, previewUrl = null;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const deg = c => (c == null ? "–" : `${Number(c).toFixed(1)}°`);
+const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 
 // ---------- api ----------
 async function api(path, body) {
-  const r = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
-  const data = await r.json().catch(() => ({ error: "Bad response" }));
-  if (!r.ok && !data.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  let r;
+  try {
+    r = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  } catch (e) {
+    const err = new Error("network"); err.hi = "इंटरनेट से जुड़ नहीं पाई। नेटवर्क देखकर दोबारा कोशिश कीजिए।"; err.en = "Network error: could not reach Dhoop."; throw err;
+  }
+  const data = await r.json().catch(() => ({ error: "Bad response from the server." }));
+  if (!r.ok && !data.ok) {
+    const err = new Error(data.error || `HTTP ${r.status}`);
+    err.status = r.status;
+    err.hi = r.status === 429 ? "आज के डेमो की सीमा पूरी हो गई। कल फिर आज़माइए, या Telegram बॉट इस्तेमाल कीजिए।"
+      : r.status >= 500 ? "हमारी तरफ़ कुछ गड़बड़ हुई। थोड़ी देर बाद दोबारा कोशिश कीजिए।" : "जाँच नहीं हो पाई।";
+    err.en = data.error || `HTTP ${r.status}`;
+    throw err;
+  }
   return data;
 }
 
-// ---------- inputs ----------
+// ---------- start ----------
 async function init() {
-  applyLang();
   try {
     const cfg = await api("/api/config");
-    $("#city").innerHTML = Object.entries(cfg.cities).map(([k, v]) => `<option value="${k}">${v} · ${k[0].toUpperCase() + k.slice(1)}</option>`).join("");
+    $("#city").innerHTML = Object.entries(cfg.cities).map(([k, v]) => `<option value="${esc(k)}">${esc(v)} · ${esc(k[0].toUpperCase() + k.slice(1))}</option>`).join("");
+    if (cfg.bot_username) $("#tg").href = `https://t.me/${encodeURIComponent(cfg.bot_username)}`;
     $("#foot-meta").textContent = `Region ${cfg.region} · Reader: Amazon Bedrock ${cfg.models.filter(Boolean).join(" → ")} → Rekognition · Voice: Polly ${cfg.voice.VoiceId} · Version ${cfg.version} · Weather: Open-Meteo.com (CC BY 4.0) · Team DweepLakhsa`;
-  } catch (e) { $("#city").innerHTML = '<option value="patna">पटना · Patna</option>'; }
+  } catch (e) { /* keep the Patna default */ }
+  loadStamp();
   loadStats();
 }
 
+const cityHi = () => ($("#city").selectedOptions[0]?.textContent || "पटना").split(" · ")[0];
+const cityEn = () => ($("#city").selectedOptions[0]?.textContent || "Patna").split(" · ")[1] || "Patna";
+
+async function loadStamp() {
+  $("#stamp-city").textContent = cityHi();
+  $("#stamp-temp").textContent = "–";
+  try {
+    const f = await api(`/api/forecast?city=${encodeURIComponent($("#city").value)}`);
+    const h = (f.forecast || []).find(x => x.hour === SIM_HOUR);
+    $("#stamp-temp").textContent = h ? deg(h.temp_c) : "–";
+    $("#stamp-cap").textContent = h ? "Today's real 6 AM forecast · Open-Meteo" : "Forecast unavailable right now";
+  } catch (e) { $("#stamp-cap").textContent = "Forecast unavailable right now"; }
+}
+$("#city").addEventListener("change", loadStamp);
+
+// ---------- inputs ----------
 $$(".sample").forEach(b => b.addEventListener("click", () => {
-  $$(".sample").forEach(x => x.setAttribute("aria-pressed", "false"));
-  b.setAttribute("aria-pressed", "true");
-  check({ typed: b.dataset.typed.split(",").map(Number) }, b);
+  $$(".sample").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  check({ typed: b.dataset.typed.split(",").map(Number) }, b, { source: "sample" });
 }));
+
 $("#typed-form").addEventListener("submit", e => {
   e.preventDefault();
-  const f = new FormData(e.target);
-  check({ typed: [f.get("s"), f.get("d"), f.get("p") || null].map(v => (v ? Number(v) : null)) }, e.submitter);
-});
-$("#photo").addEventListener("change", async e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  check({ image_b64: await shrink(file) }, $(".upload"));
+  const f = e.target, err = $("#typed-err");
+  const v = n => f.elements[n].value.trim();
+  const bad = [];
+  ["s", "d"].forEach(n => { const ok = /^\d{2,3}$/.test(v(n)); f.elements[n].setAttribute("aria-invalid", String(!ok)); if (!ok) bad.push(n); });
+  const p = v("p"); const pOk = !p || /^\d{2,3}$/.test(p); f.elements.p.setAttribute("aria-invalid", String(!pOk));
+  if (bad.length || !pOk) { err.hidden = false; err.textContent = "ऊपर और नीचे वाला नंबर 2–3 अंकों में लिखिए (धड़कन चाहें तो)।"; return; }
+  if (Number(v("s")) <= Number(v("d"))) { err.hidden = false; err.textContent = "ऊपर वाला नंबर नीचे वाले से बड़ा होता है। दोबारा देखिए।"; f.elements.s.setAttribute("aria-invalid", "true"); return; }
+  err.hidden = true;
+  $$(".sample").forEach(x => x.setAttribute("aria-pressed", "false"));
+  check({ typed: [Number(v("s")), Number(v("d")), p ? Number(p) : null] }, e.submitter, { source: "typed" });
 });
 
-function shrink(file, max = 1280) {   // keep uploads small: resize to <=1280 px JPEG
+$("#photo").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  $$(".sample").forEach(x => x.setAttribute("aria-pressed", "false"));
+  if (!file.type.startsWith("image/")) { showFailure("यह फ़ोटो नहीं लगती। BP मशीन की स्क्रीन की फ़ोटो चुनिए।", "That file is not an image."); return; }
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(file);
+  let b64;
+  try { b64 = await shrink(previewUrl); } catch (err) { showFailure("यह फ़ोटो खुल नहीं पाई। दूसरी फ़ोटो लीजिए।", "Could not open that image."); return; }
+  check({ image_b64: b64 }, $("#upload-btn"), { source: "photo" });
+});
+
+function shrink(url, max = 1280) {   // keep uploads small: resize to <=1280 px JPEG
   return new Promise((res, rej) => {
     const img = new Image();
     img.onload = () => {
@@ -59,181 +99,371 @@ function shrink(file, max = 1280) {   // keep uploads small: resize to <=1280 px
       res(c.toDataURL("image/jpeg", 0.85));
     };
     img.onerror = rej;
-    img.src = URL.createObjectURL(file);
+    img.src = url;
   });
 }
 
-async function check(input, btn) {
+$("#fix-btn").addEventListener("click", () => {
+  const rd = lastResult?.reading || {};
+  const box = $("#type-box"), f = $("#typed-form");
+  box.open = true;
+  f.elements.s.value = rd.systolic ?? ""; f.elements.d.value = rd.diastolic ?? ""; f.elements.p.value = rd.pulse ?? "";
+  box.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+  f.elements.s.focus({ preventScroll: true });
+});
+
+// ---------- check ----------
+async function check(input, btn, { source } = {}) {
   clearInterval(demoTimer);
   $("#escalate").hidden = true;
-  const res = $("#result");
+  const res = $("#result"), card = $("#card");
   res.hidden = false;
-  $("#card").dataset.level = "";
-  $("#card-title").textContent = t("Reading…", "पढ़ रही हूँ…");
-  $("#card-hi").textContent = ""; $("#card-en").textContent = ""; $("#strip").innerHTML = "";
-  $("#card").classList.add("loading");
-  if (btn) btn.disabled = true;
-  res.scrollIntoView({ block: "start" });
+  card.dataset.level = ""; card.classList.remove("has-pm");
+  $("#postmark").classList.remove("landed");
+  $("#card-title").textContent = ""; $("#level-tag").textContent = ""; $("#card-hi").textContent = ""; $("#card-en").textContent = "";
+  $("#next").hidden = true; $("#readings").hidden = true; $("#readings").classList.remove("show", "pending");
+  $("#strip").innerHTML = ""; $("#gain").textContent = ""; $("#strip-note").textContent = "";
+  setLevelIcon("i-sun");
+  const prev = $("#preview"), rds = $("#readings");
+  rds.classList.remove("pending");
+  if (source === "photo" && previewUrl) {
+    prev.hidden = false; prev.innerHTML = `<img src="${previewUrl}" alt="The BP photo you chose">`;
+    rds.hidden = false; rds.classList.add("pending");
+    ["#r-s", "#r-d", "#r-p"].forEach(id => { $(id).textContent = "…"; });
+    $("#read-as").textContent = "फ़ोटो से नंबर पढ़े जा रहे हैं…"; $("#fix-btn").hidden = true;
+  } else { prev.hidden = true; prev.innerHTML = ""; }
+  $("#progress").hidden = false;
+  $("#progress-t").textContent = source === "photo" ? "फ़ोटो पढ़ रही हूँ… (Amazon Bedrock)" : "देख रही हूँ…";
+  resetVoice();
+  resetFlow();
+  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+  res.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
   try {
     const body = { ...input, city: $("#city").value, sim_hour: SIM_HOUR, symptoms: $("#chest").checked ? ["chest_pain"] : [] };
     const r = await api("/api/try", body);
     lastResult = r;
     render(r);
-    if (r.audio_b64) { $("#audio").src = "data:audio/mpeg;base64," + r.audio_b64; $("#audio").play().catch(() => {}); }
+    playAudio(r);
     if (r.demo_id) startDemo(r.demo_id, r.decision.level);
   } catch (e) {
-    $("#card").dataset.level = "unreadable";
-    $("#card-title").textContent = t("Couldn't check", "जाँच नहीं हो पाई");
-    $("#card-en").innerHTML = `<span class="err">${e.message}</span>`;
+    showFailure(e.hi || "जाँच नहीं हो पाई।", e.en || e.message);
   } finally {
-    $("#card").classList.remove("loading");
-    if (btn) btn.disabled = false;
+    $("#progress").hidden = true;
+    if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
   }
+}
+
+function showFailure(hi, en) {
+  $("#result").hidden = false;
+  $("#progress").hidden = true;
+  const card = $("#card");
+  card.dataset.level = "unreadable";
+  setLevelIcon("i-alert");
+  $("#level-tag").textContent = "Couldn't check";
+  $("#card-title").textContent = "कुछ गड़बड़ हुई";
+  $("#card-hi").textContent = hi;
+  $("#card-en").innerHTML = `<span class="err">${esc(en)}</span> Nothing was guessed.`;
+  $("#voice").hidden = true;
+  $("#readings").hidden = true;
 }
 
 // ---------- render ----------
+const LEVEL = {
+  green: { tag: "Walk now", icon: "i-walk" },
+  yellow: { tag: "Wait for the sun", icon: "i-sun" },
+  red: { tag: "No walk: rest", icon: "i-rest" },
+  emergency: { tag: "Emergency: call 112", icon: "i-alert" },
+  unreadable: { tag: "New photo needed", icon: "i-retake" },
+};
+function setLevelIcon(id) { $("#level-icon").innerHTML = `<svg><use href="#${id}"/></svg>`; }
+
 function render(r) {
+  const card = $("#card");
   if (!r.ok) {
-    $("#card").dataset.level = "unreadable";
-    $("#card-title").textContent = "📷 " + t("Please send a new photo", "नई फ़ोटो भेजिए");
-    $("#card-hi").textContent = r.retake_hi || "";
-    $("#card-en").textContent = t(`The reader wasn't sure (${r.problem}). Nothing is guessed.`, `पक्का नहीं पढ़ पाई (${r.problem})। कुछ भी अंदाज़े से नहीं।`);
+    card.dataset.level = "unreadable";
+    setLevelIcon(LEVEL.unreadable.icon);
+    $("#level-tag").textContent = LEVEL.unreadable.tag;
+    $("#card-title").textContent = "नई फ़ोटो भेजिए";
+    $("#card-hi").textContent = r.retake_hi || "स्क्रीन साफ़ नहीं दिखी। रोशनी में सीधे ऊपर से फ़ोटो लीजिए।";
+    $("#card-en").textContent = `The reader was not sure (${r.problem || "unreadable"}), so nothing was guessed. Retake the photo or type the numbers.`;
+    $("#next").hidden = false; $("#next").innerHTML = `${icon("i-retake")} फ़ोटो दोबारा लीजिए, या नंबर लिखिए`;
+    $("#readings").hidden = true;
+    renderFlow(r);
     renderTrail(r);
     return;
   }
-  const d = r.decision, rd = r.reading;
-  $("#card").dataset.level = d.level;
+  const d = r.decision, rd = r.reading, L = LEVEL[d.level] || LEVEL.red;
+  card.dataset.level = d.level;
+  setLevelIcon(L.icon);
+  $("#level-tag").textContent = L.tag;
   $("#card-title").textContent = d.title_hi;
   $("#card-hi").textContent = d.card_hi;
   $("#card-en").textContent = `${d.title_en}. ${d.detail_en}`;
-  const via = { bedrock: "Amazon Bedrock · " + rd.model_id, rekognition: "Amazon Rekognition (fallback)", typed: t("typed numbers", "लिखे हुए नंबर") }[rd.path] || rd.path;
-  $("#read-as").textContent = `${t("Read", "पढ़ा")}: ${rd.systolic}/${rd.diastolic}${rd.pulse ? " · " + rd.pulse : ""} · ${via}` +
-    (rd.path !== "typed" ? ` · ${Math.round(rd.confidence * 100)}%` : "");
+  const nx = nextAction(d);
+  $("#next").hidden = !nx; if (nx) $("#next").innerHTML = `${icon(nx.icon)} ${esc(nx.text)}`;
+
+  $("#r-s").textContent = rd.systolic; $("#r-d").textContent = rd.diastolic; $("#r-p").textContent = rd.pulse ?? "–";
+  const via = { bedrock: "फ़ोटो से पढ़ा गया (Amazon Bedrock). AI की रीडिंग है, एक बार मिलाइए।", rekognition: "फ़ोटो से पढ़ा गया (Amazon Rekognition). एक बार मिलाइए।", typed: "लिखे हुए नंबर" }[rd.path] || rd.path;
+  $("#read-as").textContent = via;
+  $("#fix-btn").innerHTML = rd.path === "typed" ? `<span lang="hi">नंबर बदलिए</span>` : `<span lang="hi">नंबर ग़लत हैं? ठीक कीजिए</span>`;
+  $("#fix-btn").hidden = false;
+  $("#readings").hidden = false; $("#readings").classList.remove("pending");
+  requestAnimationFrame(() => $("#readings").classList.add("show"));
+
+  postmark(r);
   renderStrip(r);
+  renderFlow(r);
   renderTrail(r);
 }
 
-function tempColor(c) {   // fog grey (cold) -> saffron (warm)
-  const k = Math.max(0, Math.min(1, (c - 7) / 13));
-  const a = [185, 195, 204], b = [232, 144, 42];
-  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",")})`;
+function nextAction(d) {
+  if (d.level === "green") return { icon: "i-walk", text: `अभी वॉक पर जा सकते हैं · ${deg(d.temp_now_c)}` };
+  if (d.level === "yellow") return d.walk_after_hour != null
+    ? { icon: "i-sun", text: `वॉक: ${d.walk_after_hour}:00 बजे के बाद · ${deg(d.temp_at_walk_c)}` }
+    : { icon: "i-rest", text: "आज बाहर वॉक मत कीजिए" };
+  if (d.level === "emergency") return { icon: "i-alert", text: "अभी 112 पर फ़ोन कीजिए" };
+  if (d.follow_up === "recheck_15m") return { icon: "i-rest", text: "15 मिनट आराम, फिर दोबारा नापिए" };
+  if (d.follow_up === "escalate_now") return { icon: "i-rest", text: "बैठ जाइए। परिवार को ख़बर दी जा रही है" };
+  return { icon: "i-rest", text: "आज बाहर वॉक नहीं" };
 }
 
+function postmark(r) {
+  const d = r.decision, pm = $("#postmark");
+  const day = r.now ? new Date(r.now).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).toUpperCase() : "";
+  $("#pm-top").textContent = `DHOOP · ${cityEn().toUpperCase()}`;
+  $("#pm-mid").textContent = d.level === "green" ? `अभी · ${deg(d.temp_now_c)}`
+    : d.level === "yellow" && d.walk_after_hour != null ? `${d.walk_after_hour}:00 · ${deg(d.temp_at_walk_c)}`
+    : d.level === "emergency" ? "112" : "आज नहीं";
+  $("#pm-bot").textContent = day;
+  $("#card").classList.add("has-pm");
+  pm.classList.remove("landed"); void pm.offsetWidth; pm.classList.add("landed");
+}
+
+// ---------- voice ----------
+function resetVoice() {
+  const a = $("#audio"); a.pause(); a.removeAttribute("src"); $("#voice").hidden = true;
+  $("#play").disabled = true; $("#play").classList.remove("playing");
+  $("#voice-state").textContent = "";
+}
+function playAudio(r) {
+  const a = $("#audio");
+  if (!r.audio_b64) {
+    $("#voice").hidden = !r.ok; $("#play").hidden = true;
+    $("#voice-state").textContent = r.ok ? "इस बार आवाज़ नहीं बन पाई। ऊपर लिखा हुआ पढ़िए।" : "";
+    return;
+  }
+  $("#voice").hidden = false; $("#play").hidden = false;
+  a.src = "data:audio/mpeg;base64," + r.audio_b64;
+  $("#play").disabled = false;
+  a.play().then(() => { $("#voice-state").textContent = "बोल रही हूँ…"; })
+    .catch(() => { $("#voice-state").textContent = "सुनने के लिए बटन दबाइए।"; });
+}
+$("#play").addEventListener("click", () => {
+  const a = $("#audio");
+  if (!a.src) return;
+  if (!a.paused) { a.pause(); return; }
+  a.currentTime = 0;
+  a.play().catch(() => { $("#voice-state").textContent = "आवाज़ नहीं चल पाई। ऊपर लिखा हुआ पढ़िए।"; });
+});
+$("#audio").addEventListener("play", () => $("#play").classList.add("playing"));
+["pause", "ended"].forEach(ev => $("#audio").addEventListener(ev, () => { $("#play").classList.remove("playing"); if (ev === "ended") $("#voice-state").textContent = "दोबारा सुनने के लिए बटन दबाइए।"; }));
+$("#audio").addEventListener("error", () => { if ($("#audio").getAttribute("src")) { $("#play").hidden = true; $("#voice-state").textContent = "आवाज़ नहीं चल पाई। ऊपर लिखा हुआ पढ़िए।"; } });
+
+// ---------- the morning strip: one honest scale ----------
 function renderStrip(r) {
   const d = r.decision, fc = (r.forecast || []).filter(h => h.hour >= FIRST && h.hour <= LAST);
   const strip = $("#strip");
   if (!fc.length) {
-    strip.innerHTML = `<p class="hint">${t("No forecast right now, so no walk time is given.", "अभी मौसम का डेटा नहीं, इसलिए समय नहीं बताया।")}</p>`;
-    $("#strip-note").textContent = ""; $("#gain").textContent = "";
+    strip.innerHTML = `<p class="note" lang="hi">अभी मौसम का डेटा नहीं मिला, इसलिए वॉक का समय नहीं बताया। <span lang="en">Forecast unavailable: no walk time is given.</span></p>`;
     return;
   }
+  $("#strip-note").textContent = `${cityEn()} · today's real forecast · Open-Meteo`;
+  const W = Math.round(Math.max(320, Math.min(640, strip.clientWidth || 640))), narrow = W < 480, H = narrow ? 262 : 230, L = 36, R = 10, T = narrow ? 58 : 44, B = 34;
+  const temps = fc.map(h => h.temp_c);
+  let lo = Math.floor(Math.min(...temps)) - 1, hi = Math.ceil(Math.max(...temps)) + 1;
+  const step = hi - lo > 12 ? 4 : 2;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const PAD = 18, x = h => L + PAD + ((h - FIRST) / (LAST - FIRST)) * (W - L - R - 2 * PAD);
+  const y = c => T + (1 - (c - lo) / (hi - lo)) * (H - T - B);
   const closed = d.level === "red" || d.level === "emergency" || (d.level === "yellow" && d.walk_after_hour == null);
-  strip.innerHTML = fc.map(h => {
-    const pct = Math.max(8, Math.min(100, ((h.temp_c - 2) / 22) * 100));
-    const inWindow = !closed && d.walk_after_hour != null && h.hour >= d.walk_after_hour;
-    const flags = (h.hour === SIM_HOUR ? `<span class="flag usual">${t("usual", "रोज़")}</span>` : "") +
-      (!closed && h.hour === d.walk_after_hour && h.hour !== SIM_HOUR ? `<span class="flag go">☀ ${t("walk", "वॉक")}</span>` : "") +
-      (!closed && h.hour === d.walk_after_hour && h.hour === SIM_HOUR ? `<span class="flag go">${t("walk now", "अभी")}</span>` : "");
-    return `<div class="hour${inWindow ? " window" : ""}${closed ? " closed" : ""}">${flags}
-      <span class="t">${Math.round(h.temp_c)}°</span>
-      <div class="bar" style="height:${pct}%;background:${tempColor(h.temp_c)}"></div>
-      <span class="h">${h.hour > 12 ? h.hour - 12 : h.hour}${h.hour < 12 ? "am" : "pm"}</span></div>`;
-  }).join("");
-  $("#strip-note").textContent = t(`${$("#city").selectedOptions[0]?.textContent.split(" · ")[1] || ""}, today's real forecast`, "आज का असली मौसम");
+  const walkH = d.level === "green" ? SIM_HOUR : d.walk_after_hour;
   const usual = fc.find(h => h.hour === SIM_HOUR);
-  if (d.level === "yellow" && d.walk_after_hour > SIM_HOUR && usual && d.temp_at_walk_c != null) {
-    const gain = d.temp_at_walk_c - usual.temp_c;
-    $("#gain").innerHTML = t(`His walk moves from 6 am (${Math.round(usual.temp_c)}°) to ${d.walk_after_hour} am (${Math.round(d.temp_at_walk_c)}°): <b>+${gain.toFixed(1)}°C</b> warmer.`,
-      `वॉक सुबह 6 (${Math.round(usual.temp_c)}°) से ${d.walk_after_hour} बजे (${Math.round(d.temp_at_walk_c)}°) पर: <b>+${gain.toFixed(1)}°C</b> गरम।`);
-  } else if (closed) {
-    $("#gain").textContent = t("No outdoor walk today.", "आज बाहर वॉक नहीं।");
-  } else {
-    $("#gain").textContent = t("Warm enough to walk at his usual time.", "रोज़ के समय पर ही वॉक ठीक।");
+  const pts = fc.map(h => `${x(h.hour).toFixed(1)},${y(h.temp_c).toFixed(1)}`);
+  let g = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="rgba(168,35,27,.06)"/><line x1="0" y1="0" x2="0" y2="8" stroke="rgba(168,35,27,.32)" stroke-width="2"/></pattern></defs>`;
+  g += `<g class="grid">`;
+  for (let c = lo; c <= hi; c += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(c)}" y2="${y(c)}"/><text class="tick" x="${L - 8}" y="${y(c) + 4}" text-anchor="end">${c}°</text>`;
+  g += `</g>`;
+  if (closed) g += `<rect class="closed" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/><text class="lab lab-closed" x="${W - R}" y="${T - 10}" text-anchor="end">आज बाहर वॉक नहीं · no walk today</text>`;
+  else if (walkH != null) g += `<rect class="window" x="${x(walkH)}" y="${T}" width="${W - R - x(walkH)}" height="${H - T - B}"/>`;
+  g += `<polygon class="area" points="${x(FIRST)},${H - B} ${pts.join(" ")} ${x(fc.at(-1).hour)},${H - B}"/>`;
+  g += `<polyline class="line" points="${pts.join(" ")}"/>`;
+  fc.forEach(h => {
+    g += `<circle class="dot" cx="${x(h.hour)}" cy="${y(h.temp_c)}" r="3.6"/>`;
+    const mk = h.hour === SIM_HOUR || (!closed && h.hour === walkH);
+    g += `<text class="temp" x="${x(h.hour) + (mk ? 7 : 0)}" y="${y(h.temp_c) + (mk ? 16 : -9)}" text-anchor="${mk ? "start" : "middle"}">${h.temp_c.toFixed(1)}</text>`;
+    g += `<text class="hr" x="${x(h.hour)}" y="${H - B + 20}" text-anchor="middle">${h.hour > 12 ? h.hour - 12 : h.hour}${W < 480 ? "" : h.hour < 12 ? " am" : " pm"}</text>`;
+  });
+  if (usual) {
+    g += `<line class="m-usual" x1="${x(SIM_HOUR)}" x2="${x(SIM_HOUR)}" y1="${T - 4}" y2="${H - B}"/>`;
+    const roomRight = closed || walkH == null || walkH === SIM_HOUR || walkH - SIM_HOUR >= 2;
+    g += `<text class="lab lab-usual" x="${x(SIM_HOUR) + (roomRight || narrow ? 6 : -6)}" y="${T - (narrow ? 26 : 10)}" text-anchor="${roomRight || narrow ? "start" : "end"}">${walkH === SIM_HOUR && !closed ? "अभी · " : "रोज़ · "}6:00 · ${deg(usual.temp_c)}</text>`;
   }
+  if (!closed && walkH != null && walkH !== SIM_HOUR) {
+    g += `<line class="m-walk" x1="${x(walkH)}" x2="${x(walkH)}" y1="${T - 4}" y2="${H - B}"/>`;
+    const flip = x(walkH) > W * 0.62;
+    g += `<text class="lab lab-walk" x="${x(walkH) + (flip ? -6 : 6)}" y="${T - 10}" text-anchor="${flip ? "end" : "start"}">वॉक · ${walkH}:00 · ${deg(d.temp_at_walk_c)}</text>`;
+  }
+  const rows = fc.map(h => `<tr><th scope="row">${h.hour}:00</th><td>${h.temp_c.toFixed(1)} °C</td></tr>`).join("");
+  const sum = closed ? "No outdoor walk today." : walkH === SIM_HOUR ? `Walk at the usual 6:00, ${deg(usual?.temp_c)}.` : `Usual walk 6:00 at ${deg(usual?.temp_c)}; suggested after ${walkH}:00 at ${deg(d.temp_at_walk_c)}.`;
+  strip.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hourly temperature, ${FIRST} AM to 1 PM. ${sum}">${g}</svg>
+    <table class="sr-only"><caption>Hourly temperature, ${esc(cityEn())}</caption>${rows}</table>`;
+  const line = $(".line", strip);
+  if (line) { line.style.setProperty("--len", Math.ceil(line.getTotalLength())); strip.classList.remove("drawn"); void strip.offsetWidth; strip.classList.add("drawn"); }
+
+  if (d.level === "yellow" && walkH > SIM_HOUR && usual && d.temp_at_walk_c != null) {
+    const gain = d.temp_at_walk_c - usual.temp_c;
+    $("#gain").innerHTML = `वॉक 6:00 (${deg(usual.temp_c)}) से ${walkH}:00 (${deg(d.temp_at_walk_c)}) पर: <b>+${gain.toFixed(1)}°C</b> गरम <span class="en" lang="en">warmer walk</span>`;
+  } else if (closed) {
+    $("#gain").textContent = "आज बाहर वॉक नहीं। मौसम कुछ भी हो।";
+  } else {
+    $("#gain").textContent = "रोज़ के समय पर ही वॉक का मौसम ठीक है।";
+  }
+}
+
+// ---------- the AWS flow (judges) ----------
+const FLOW_ORDER = ["Amazon Bedrock", "Amazon Rekognition", "Open-Meteo (not AWS)", "AWS Lambda", "Amazon Polly", "AWS Step Functions", "Amazon DynamoDB"];
+function resetFlow() { $$("#flow li").forEach(li => li.classList.remove("lit", "idle")); }
+function renderFlow(r) {
+  const trail = r.trail || [];
+  const find = name => trail.find(s => s.service === name);
+  const set = (id, text) => { const el = $(id); if (el) el.innerHTML = text; };
+  const bed = find("Amazon Bedrock"), rek = find("Amazon Rekognition"), met = find("Open-Meteo (not AWS)"), lam = find("AWS Lambda"), pol = find("Amazon Polly"), sfn = find("AWS Step Functions");
+  const lit = new Set(["Amazon DynamoDB"]), skip = new Set();
+  if (bed) { lit.add("Amazon Bedrock"); set("#f-bedrock", [bed.model_id && `<code>${esc(bed.model_id)}</code>`, bed.latency_ms != null && `${bed.latency_ms} ms`, bed.ok === false && `not confident: ${esc(bed.problem || "")}`].filter(Boolean).join(" · ")); }
+  else { skip.add("Amazon Bedrock"); set("#f-bedrock", r.reading?.path === "typed" ? "skipped: the numbers were typed" : "not used"); }
+  if (rek) { lit.add("Amazon Rekognition"); set("#f-rekognition", [rek.latency_ms != null && `${rek.latency_ms} ms`, rek.ok === false && `not used: ${esc(rek.problem || "")}`].filter(Boolean).join(" · ") || "ran"); }
+  else { skip.add("Amazon Rekognition"); set("#f-rekognition", "not needed this time"); }
+  if (met) { lit.add("Open-Meteo (not AWS)"); set("#f-meteo", met.ok === false ? `<span class="err">unavailable</span>` : `${met.latency_ms} ms`); }
+  if (lam) { lit.add("AWS Lambda"); set("#f-lambda", `<code>${esc(lam.rule)}</code> → ${esc(lam.level)}`); }
+  if (pol) { lit.add("Amazon Polly"); set("#f-polly", pol.error ? `<span class="err">${esc(String(pol.error).split(":")[0])}</span>` : `${esc(pol.voice || "")}${pol.latency_ms != null ? " · " + pol.latency_ms + " ms" : ""}`); }
+  if (sfn) { lit.add("AWS Step Functions"); set("#f-sfn", `run <code>${esc(sfn.execution)}</code> started`); }
+  else { skip.add("AWS Step Functions"); set("#f-sfn", "not needed for this answer"); }
+  const lis = $$("#flow li");
+  lis.forEach(li => { if (skip.has(li.dataset.svc)) li.classList.add("idle"); });
+  const order = FLOW_ORDER.filter(n => lit.has(n));
+  order.forEach((n, i) => setTimeout(() => lis.find(li => li.dataset.svc === n)?.classList.add("lit"), reduceMotion ? 0 : 140 * i));
 }
 
 function renderTrail(r) {
   $("#trail").innerHTML = (r.trail || []).map(s => {
-    const bits = [s.model_id && `<code>${s.model_id}</code>`, s.latency_ms != null && `${s.latency_ms} ms`,
-      s.confidence != null && `confidence ${Math.round(s.confidence * 100)}%`, s.rule && `<code>${s.rule}</code> → ${s.level}`,
-      s.voice, s.execution && `<code>${s.execution}</code>`, s.error && `<span class="err">${s.error.split(":")[0]}</span>`,
-      s.ok === false && !s.error && `not confident: ${s.problem || ""}`].filter(Boolean).join(" · ");
-    return `<li><b>${s.service}</b> ${s.verb}${bits ? " · " + bits : ""}</li>`;
+    const bits = [s.model_id && `<code>${esc(s.model_id)}</code>`, s.latency_ms != null && `${s.latency_ms} ms`,
+      s.confidence != null && `model's own confidence ${Math.round(s.confidence * 100)}% (not a measured accuracy)`, s.rule && `<code>${esc(s.rule)}</code> → ${esc(s.level)}`,
+      s.voice && esc(s.voice), s.execution && `<code>${esc(s.execution)}</code>`, s.error && `<span class="err">${esc(String(s.error).split(":")[0])}</span>`,
+      s.ok === false && !s.error && `not confident: ${esc(s.problem || "")}`].filter(Boolean).join(" · ");
+    return `<li><b>${esc(s.service)}</b> ${esc(s.verb)}${bits ? " · " + bits : ""}</li>`;
   }).join("");
   const rc = r.decision?.rules_checked;
-  $("#rules").textContent = rc ? t("Rules checked in order: ", "जाँचे गए नियम: ") + rc.join(" → ") + t(". AI reads; code decides.", "। AI पढ़ता है; फ़ैसला कोड करता है।") : "";
+  $("#rules").textContent = rc ? `Rules checked in order: ${rc.join(" → ")}. AI reads; code decides.` : "";
 }
 
-// ---------- live escalation ----------
-const STATES = ["Route", "RestBeforeRecheck", "AskForRecheck", "StillOutOfRange", "AlertFamily", "CountAlert", "FamilyResponded", "Done"];
-const STATE_LABEL = {
-  Route: ["Start", "शुरू"], RestBeforeRecheck: ["Rest", "आराम"], AskForRecheck: ["Ask for re-check · waits", "दोबारा नापें · इंतज़ार"],
-  StillOutOfRange: ["Still high?", "अब भी ज़्यादा?"], Settled: ["Calmer", "कम हुआ"], AlertFamily: ["Alert family · waits", "परिवार को अलर्ट · इंतज़ार"],
-  CountAlert: ["Alert again", "फिर अलर्ट"], FamilyResponded: ["Family called", "परिवार ने फ़ोन किया"], NoAnswer: ["No answer", "जवाब नहीं"], Done: ["Done", "पूरा"],
+// ---------- the family loop: a real Step Functions run ----------
+const STEP = {
+  Route: ["रन शुरू हुआ", "Run started"],
+  RestBeforeRecheck: ["आराम", "Rest · demo 20 s, real 15 min"],
+  AskForRecheck: ["दोबारा नापने को कहा", "Asked him to re-check · waiting for him"],
+  StillOutOfRange: ["दोबारा की रीडिंग जाँची", "Re-check compared with the rules"],
+  Settled: ["BP कम हुआ, किसी को अलर्ट नहीं", "Calmer: nobody alerted"],
+  AlertFamily: ["परिवार को अलर्ट", "Family alerted · waiting for a tap"],
+  CountAlert: ["फिर से अलर्ट", "No tap yet: alerted again (max 4)"],
+  FamilyResponded: ["परिवार ने बटन दबाया", "Family tapped 'I called'"],
+  NoAnswer: ["किसी ने जवाब नहीं दिया", "No answer after 4 alerts"],
+  Done: ["रन पूरा", "Run finished"],
 };
+const PLAN = ["Route", "RestBeforeRecheck", "AskForRecheck", "StillOutOfRange", "AlertFamily", "FamilyResponded", "Done"];
+const PLAN_NOW = ["Route", "AlertFamily", "FamilyResponded", "Done"];
+const hhmmss = iso => { try { return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }); } catch (e) { return ""; } };
 
-function showEscError(msg) {
-  const el = $("#esc-done");
-  el.hidden = false;
-  el.innerHTML = `<span class="err">${msg}</span>`;
-}
+function showEscError(msg) { const el = $("#esc-done"); el.hidden = false; el.className = "esc-done bad"; el.textContent = msg; }
 
 function startDemo(id, level) {
   const box = $("#escalate");
   box.hidden = false; $("#recheck").hidden = true; $("#phone").hidden = true; $("#esc-done").hidden = true;
   $("#states").innerHTML = "";
+  let failures = 0;
   const poll = async () => {
     let s;
-    try { s = await api(`/api/demo/${id}`); } catch (e) { return; }
-    const seen = s.steps.map(x => x.state);
-    const shown = (level === "emergency" ? ["Route", "AlertFamily", "FamilyResponded", "Done"] : STATES)
-      .filter(n => n !== "CountAlert" || seen.includes("CountAlert"));
-    if (seen.includes("Settled")) shown.splice(shown.indexOf("AlertFamily"), 99, "Settled", "Done");
-    const last = seen.filter(n => n !== "ExecutionSucceeded").at(-1);
-    $("#states").innerHTML = shown.map(n => `<li class="${n === last && !seen.includes("ExecutionSucceeded") ? "now" : seen.includes(n) ? "done" : ""}">${STATE_LABEL[n][lang === "hi" ? 1 : 0]}</li>`).join("");
+    try { s = await api(`/api/demo/${id}`); failures = 0; }
+    catch (e) { if (++failures >= 4) { clearInterval(demoTimer); showEscError("Lost contact with the run. Status unknown, so nothing is shown as done."); } return; }
+    const steps = s.steps || [], names = steps.map(x => x.state);
+    const finished = names.some(n => n.startsWith("Execution"));
+    let plan = [...(level === "emergency" || level === "red" && !names.includes("RestBeforeRecheck") && names.includes("AlertFamily") ? PLAN_NOW : PLAN)];
+    if (names.includes("Settled")) plan = plan.slice(0, plan.indexOf("StillOutOfRange") + 1).concat(["Settled", "Done"]);
+    if (names.includes("NoAnswer")) plan = plan.filter(n => n !== "FamilyResponded").concat([]).map(n => n === "Done" ? "NoAnswer" : n).concat(["Done"]);
+    const seen = steps.filter(x => STEP[x.state]);
+    const lastSeen = seen.at(-1)?.state;
+    const rows = seen.map((x, i) => {
+      const isNow = !finished && i === seen.length - 1;
+      const cls = x.state === "NoAnswer" ? "fail" : isNow ? "now" : "done";
+      const label = x.state === "CountAlert" ? [STEP.CountAlert[0], `${STEP.CountAlert[1]}`] : STEP[x.state];
+      return `<li class="${cls}"><span class="pip">${cls === "done" ? icon("i-check") : ""}</span><b lang="hi">${label[0]}</b><span lang="en">${label[1]}</span> · <time datetime="${esc(x.at)}">${hhmmss(x.at)}</time></li>`;
+    });
+    const after = plan.slice(lastSeen ? Math.max(plan.indexOf(lastSeen), plan.indexOf(lastSeen === "CountAlert" ? "AlertFamily" : lastSeen)) + 1 : 0);
+    if (!finished) after.forEach(n => rows.push(`<li class="todo"><span class="pip"></span><b lang="hi">${STEP[n][0]}</b><span lang="en">${STEP[n][1]}</span></li>`));
+    $("#states").innerHTML = rows.join("");
     $("#recheck").hidden = s.state !== "waiting_recheck";
     $("#phone").hidden = s.state !== "family_alerted";
-    $("#phone-bp").textContent = s.reading;
-    if (["acked", "settled", "no_answer"].includes(s.state) || seen.includes("ExecutionSucceeded")) {
+    $("#phone-bp").textContent = s.reading || "";
+    if (["acked", "settled", "no_answer"].includes(s.state) || finished) {
       clearInterval(demoTimer);
-      $("#phone").hidden = true;
-      $("#esc-done").hidden = false;
-      $("#esc-done").textContent = s.state === "settled"
-        ? t("The re-check was calmer, so no one was alerted. Step Functions run finished.", "दोबारा BP कम था, किसी को अलर्ट नहीं। रन पूरा।")
-        : t(`Family confirmed the call. Step Functions run ${s.execution} finished after ${seen.filter(x => x !== "ExecutionSucceeded").length} states.`, `परिवार ने फ़ोन किया। रन पूरा: ${seen.length} स्टेप।`);
+      $("#phone").hidden = true; $("#recheck").hidden = true;
+      const el = $("#esc-done"); el.hidden = false;
+      const n = seen.length;
+      if (s.state === "settled" || names.includes("Settled")) { el.className = "esc-done ok"; el.textContent = `दोबारा BP कम था, किसी को अलर्ट नहीं गया। The re-check was calmer, so nobody was alerted. Run ${s.execution || ""} finished after ${n} states.`; }
+      else if (names.includes("NoAnswer") || s.state === "no_answer") { el.className = "esc-done bad"; el.textContent = `4 अलर्ट के बाद भी किसी ने बटन नहीं दबाया। No one tapped after 4 alerts; the run ended unresolved.`; }
+      else if (names.includes("FamilyResponded") || s.state === "acked") { el.className = "esc-done ok"; el.textContent = `परिवार ने बटन दबाया: "मैंने कॉल कर लिया"। Family tapped 'I called' (that means someone says they called, not that he is fine). Run ${s.execution || ""} finished after ${n} states.`; }
+      else { el.className = "esc-done"; el.textContent = `Run ${s.execution || ""} ended (${esc(names.at(-1) || "")}).`; }
     }
   };
   poll();
   demoTimer = setInterval(poll, 2000);
   $$("#recheck [data-re]").forEach(b => { b.onclick = async () => {
     b.disabled = true;
-    try { const r = await api(`/api/demo/${id}/recheck`, { typed: b.dataset.re.split(",").map(Number), city: $("#city").value, sim_hour: SIM_HOUR });
-      lastResult = r; render(r);
-      if (r.audio_b64) { $("#audio").src = "data:audio/mpeg;base64," + r.audio_b64; $("#audio").play().catch(() => {}); }
-    } catch (e) { showEscError(e.message); } finally { b.disabled = false; }
+    try {
+      const r = await api(`/api/demo/${id}/recheck`, { typed: b.dataset.re.split(",").map(Number), city: $("#city").value, sim_hour: SIM_HOUR });
+      lastResult = r; render(r); playAudio(r);
+    } catch (e) { showEscError(e.en || e.message); } finally { b.disabled = false; }
   }; });
-  $("#ack").onclick = async () => { $("#ack").disabled = true; try { await api(`/api/demo/${id}/ack`, {}); } catch (e) { showEscError(e.message); } $("#ack").disabled = false; };
+  $("#ack").onclick = async () => {
+    const a = $("#ack"); a.disabled = true; a.setAttribute("aria-busy", "true");
+    try { await api(`/api/demo/${id}/ack`, {}); } catch (e) { showEscError(`The tap did not reach the run: ${e.en || e.message}. It will keep alerting.`); }
+    a.disabled = false; a.removeAttribute("aria-busy");
+  };
 }
 
-$("#play").addEventListener("click", () => { const a = $("#audio"); if (a.src) { a.currentTime = 0; a.play(); } });
-
-// ---------- real stats ----------
+// ---------- real mornings ----------
 async function loadStats() {
-  let s = {};
-  try { s = await api("/api/stats"); } catch (e) { /* show empty state */ }
-  const n = k => Number(s[k] || 0);
+  let s = null;
+  try { s = await api("/api/stats"); } catch (e) { /* empty state below */ }
+  const n = k => Number(s?.[k] || 0);
+  if (!s || !n("readings")) {
+    $("#stats").innerHTML = `<div class="empty"><div class="cal" aria-hidden="true"><span>DEC</span><b>18</b></div>
+      <div><p lang="hi"><b>पायलट शुक्रवार 18 दिसंबर से।</b> अभी तक कोई असली सुबह नहीं।</p>
+      <p lang="en">Pre-pilot. Team members' fathers and grandfathers start on Fri 18 Dec at about 6 AM, with consent. From then these numbers come live from the Telegram bot. Demo checks on this page are never counted.</p></div></div>`;
+    $("#stats-note").textContent = s ? "" : "Could not load the live numbers right now.";
+    return;
+  }
   const tiles = [
-    [n("elders_onboarded"), t("elders using it", "बुज़ुर्ग जुड़े")],
-    [n("mornings"), t("real mornings", "असली सुबहें")],
-    [n("readings"), t("readings", "रीडिंग")],
-    [n("level_yellow"), t("told to wait for the sun", "धूप का इंतज़ार")],
-    [n("level_red") + n("level_emergency"), t("told to rest", "आराम")],
-    [n("warmer_walks_n") ? `+${(n("warmer_walks_sum_c") / n("warmer_walks_n")).toFixed(1)}°C` : "–", t("warmer walks, on average", "औसतन गरम वॉक")],
+    [n("elders_onboarded"), "बुज़ुर्ग जुड़े", "elders using it"],
+    [n("mornings"), "असली सुबहें", "real mornings"],
+    [n("readings"), "रीडिंग", "readings"],
+    [n("level_yellow"), "धूप का इंतज़ार", "told to wait for the sun"],
+    [n("level_red") + n("level_emergency"), "आराम / 112", "told to rest or call 112"],
+    [n("family_alerts"), "परिवार को अलर्ट", "family alerts"],
+    [n("family_acks"), "'मैंने कॉल कर लिया'", "family taps"],
+    [n("warmer_walks_n") ? `+${(n("warmer_walks_sum_c") / n("warmer_walks_n")).toFixed(1)}°C` : "–", "औसतन गरम वॉक", "warmer walks, on average"],
   ];
-  $("#stats").innerHTML = tiles.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
-  $("#stats-note").textContent = n("readings")
-    ? t("Live from the Telegram bot. Demo tries on this page are not counted.", "Telegram बॉट से सीधे। इस पेज के डेमो नहीं गिने जाते।")
-    : t("No real mornings yet. The first elders start on Fri 18 Dec at about 6 AM; these numbers update live.", "अभी कोई असली सुबह नहीं। पहले बुज़ुर्ग शुक्रवार 18 दिसंबर सुबह 6 बजे से।");
+  $("#stats").innerHTML = tiles.map(([v, h, e]) => `<div class="stat"><b>${esc(v)}</b><span lang="hi">${h}</span> <span lang="en">· ${e}</span></div>`).join("");
+  $("#stats-note").textContent = "Early pilot, live from the Telegram bot. Demo checks on this page are not counted.";
 }
 
 init();

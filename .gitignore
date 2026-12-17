@@ -19,3 +19,9 @@ eval/photos/
 build/
 *.zip
 clips/
+
+# design-skill working files
+.impeccable/review/
+.impeccable/questions/
+.impeccable/answer.txt
+.impeccable/hook.cache.json

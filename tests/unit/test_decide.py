@@ -177,3 +177,21 @@ def test_yellow_walk_only_if_completely_fine():
 def test_green_still_says_dont_go_if_unwell():
     d = decide(Reading(124, 80, 72), AT_6, MILD)
     assert d.level == GREEN and "तबीयत ठीक न लगे" in d.card_hi and "🆘" in d.card_hi
+
+
+def test_card_shows_the_same_decimal_as_the_chart_but_speech_says_whole_degrees():
+    d = decide(Reading(164, 96, 78), AT_6, PATNA_COLD)          # first hour >= 12 °C is 9:00, 12.4 °C
+    assert d.level == YELLOW and "(12.4°)" in d.card_hi
+    assert "12 डिग्री" in d.speech_hi and "12.4" not in d.speech_hi
+
+
+def test_no_walk_now_after_the_last_walk_hour_even_when_bp_and_weather_are_fine():
+    evening = datetime(2026, 12, 18, 18, 0)
+    d = decide(Reading(124, 80, 72), evening, MILD)
+    assert d.level == YELLOW and d.rule == "R6_TOO_LATE" and d.walk_after_hour is None
+    assert "घर के अंदर" in d.card_hi
+
+
+def test_afternoon_before_the_last_walk_hour_can_still_be_green():
+    d = decide(Reading(124, 80, 72), datetime(2026, 12, 18, 15, 0), MILD)
+    assert d.level == GREEN and d.rule == "R6_WALK_NOW"
