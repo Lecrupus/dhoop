@@ -1,0 +1,133 @@
+from datetime import datetime
+
+import pytest
+
+from dhoop.decide import (EMERGENCY, GREEN, RED, YELLOW, HourTemp, ImplausibleReading,
+                          Reading, decide, first_warm_hour)
+from dhoop import hindi
+
+# Synthetic test data shaped like a cold Patna December morning: 7°C at 6 AM, 12°C by 9 AM, 21°C at 1 PM.
+PATNA_COLD = [HourTemp(h, t) for h, t in [
+    (5, 7.0), (6, 7.0), (7, 8.5), (8, 10.6), (9, 12.4), (10, 15.0), (11, 17.8),
+    (12, 19.9), (13, 21.0), (14, 21.4), (15, 20.6), (16, 18.9), (17, 16.0)]]
+# A cold-wave day that never warms up.
+COLD_WAVE = [HourTemp(h, 6.0 + (h - 5) * 0.3) for h in range(0, 24)]
+# A mild morning.
+MILD = [HourTemp(h, 13.0 + h * 0.2) for h in range(0, 24)]
+AT_6 = datetime(2026, 12, 18, 6, 0)
+
+
+def test_symptom_beats_everything_even_normal_bp():
+    d = decide(Reading(124, 80, 72), AT_6, MILD, symptoms=["chest_pain"])
+    assert d.level == EMERGENCY and d.escalate_family and d.follow_up == "escalate_now"
+    assert "112" in d.speech_hi
+
+
+def test_unknown_symptom_codes_are_ignored():
+    assert decide(Reading(124, 80, 72), AT_6, MILD, symptoms=["sneezing"]).level == GREEN
+
+
+@pytest.mark.parametrize("s,d", [(180, 95), (150, 110), (210, 120)])
+def test_severe_high_is_red_with_recheck(s, d):
+    dec = decide(Reading(s, d, 80), AT_6, MILD)
+    assert dec.level == RED and dec.rule == "R2_SEVERE_HIGH"
+    assert dec.follow_up == "recheck_15m" and not dec.escalate_family
+
+
+def test_severe_high_on_recheck_escalates_to_family():
+    dec = decide(Reading(186, 104, 88), AT_6, MILD, is_recheck=True)
+    assert dec.level == RED and dec.escalate_family and dec.follow_up == "escalate_now"
+
+
+@pytest.mark.parametrize("s,d,p", [(88, 60, 70), (120, 80, 45), (120, 80, 130)])
+def test_low_bp_or_bad_pulse_is_red(s, d, p):
+    assert decide(Reading(s, d, p), AT_6, MILD).rule == "R3_LOW_OR_PULSE"
+
+
+def test_pulse_missing_is_fine():
+    assert decide(Reading(128, 82, None), AT_6, MILD).level == GREEN
+
+
+def test_grade2_waits_for_first_hour_at_12c():
+    dec = decide(Reading(164, 96, 78), AT_6, PATNA_COLD)
+    assert dec.level == YELLOW and dec.rule == "R4_HIGH_OR_ABOVE_NORMAL"
+    assert dec.walk_after_hour == 9 and dec.temp_at_walk_c == 12.4
+    assert "सुबह नौ बजे के बाद" in dec.speech_hi
+    assert dec.follow_up == "ask_waited"
+
+
+def test_above_own_normal_counts_as_high():
+    # 150 is below 160, but he usually runs at 122: that's 28 above.
+    dec = decide(Reading(150, 88, 76), AT_6, PATNA_COLD, own_normal_systolic=122)
+    assert dec.rule == "R4_HIGH_OR_ABOVE_NORMAL" and dec.walk_after_hour == 9
+
+
+def test_not_above_own_normal_when_close():
+    dec = decide(Reading(140, 88, 76), AT_6, MILD, own_normal_systolic=130)
+    assert dec.level == GREEN
+
+
+def test_grade2_on_cold_wave_day_means_no_outdoor_walk():
+    dec = decide(Reading(166, 98, 80), AT_6, COLD_WAVE)
+    assert dec.level == YELLOW and dec.walk_after_hour is None
+    assert "घर के अंदर" in dec.speech_hi
+
+
+def test_normal_bp_cold_morning_waits_for_sun():
+    dec = decide(Reading(132, 84, 74), AT_6, PATNA_COLD)
+    assert dec.level == YELLOW and dec.rule == "R5_COLD_NOW"
+    assert dec.walk_after_hour == 9 and dec.temp_now_c == 7.0
+    assert "धूप आने दीजिए" in dec.speech_hi
+
+
+def test_between_10_and_12_with_normal_bp_is_green():
+    at_8 = datetime(2026, 12, 18, 8, 0)
+    assert decide(Reading(132, 84, 74), at_8, PATNA_COLD).level == GREEN
+
+
+def test_normal_bp_mild_morning_is_green():
+    dec = decide(Reading(126, 80, 70), AT_6, MILD)
+    assert dec.level == GREEN and dec.walk_after_hour == 6
+    assert "डॉक्टर" not in dec.speech_hi  # no medical claims in the walk message
+
+
+def test_no_forecast_never_invents_a_time():
+    dec = decide(Reading(126, 80, 70), AT_6, None)
+    assert dec.level == YELLOW and dec.walk_after_hour is None
+    assert dec.rule.endswith("NO_WEATHER")
+
+
+def test_no_forecast_still_reds_on_severe_bp():
+    assert decide(Reading(190, 112, 90), AT_6, None).level == RED
+
+
+def test_no_walk_suggested_after_4pm():
+    late = [HourTemp(h, 5.0 if h < 16 else 14.0) for h in range(24)]
+    assert first_warm_hour(late, 6) is None
+
+
+@pytest.mark.parametrize("r", [Reading(80, 120, 70), Reading(300, 90, 70),
+                               Reading(120, 20, 70), Reading(120, 80, 250), Reading(120, 120, 70)])
+def test_implausible_readings_are_rejected_not_guessed(r):
+    with pytest.raises(ImplausibleReading):
+        decide(r, AT_6, MILD)
+
+
+def test_rules_checked_are_in_order():
+    dec = decide(Reading(126, 80, 70), AT_6, MILD)
+    assert dec.rules_checked == ["R1_SYMPTOMS", "R2_SEVERE_HIGH", "R3_LOW_OR_PULSE",
+                                 "R4_HIGH_OR_ABOVE_NORMAL", "R5_COLD_NOW", "R6_WALK_NOW"]
+
+
+def test_never_mentions_medicine():
+    for r in [Reading(126, 80, 70), Reading(164, 96, 78), Reading(186, 104, 88)]:
+        for f in [MILD, PATNA_COLD, COLD_WAVE]:
+            text = decide(r, AT_6, f).speech_hi + decide(r, AT_6, f, is_recheck=True).speech_hi
+            assert "दवा" not in text and "दवाई" not in text
+
+
+@pytest.mark.parametrize("h,m,expected", [
+    (6, 0, "सुबह छह बजे"), (7, 30, "सुबह साढ़े सात बजे"), (13, 0, "दोपहर एक बजे"),
+    (13, 30, "दोपहर डेढ़ बजे"), (8, 45, "सुबह पौने नौ बजे"), (12, 0, "दोपहर बारह बजे")])
+def test_hindi_clock(h, m, expected):
+    assert hindi.clock_phrase(h, m) == expected
