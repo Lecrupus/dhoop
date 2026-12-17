@@ -1,0 +1,20 @@
+# Secrets and local config
+.env
+*.pem
+samconfig.toml
+.aws-sam/
+packaged.yaml
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# Node / Playwright
+node_modules/
+test-results/
+playwright-report/
+# Eval photos stay out of git (privacy); labels.csv is committed
+eval/photos/
+# Build output
+build/
+*.zip
