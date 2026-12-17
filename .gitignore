@@ -18,3 +18,4 @@ eval/photos/
 # Build output
 build/
 *.zip
+clips/

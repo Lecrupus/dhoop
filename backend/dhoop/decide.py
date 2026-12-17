@@ -258,11 +258,19 @@ def _red(reading: Reading, rule: str, is_recheck: bool, checked: list,
 def _wait_for(reading: Reading, rule: str, warm: HourTemp, now_hour: int,
               temp_now: Optional[float], checked: list, lead_hi: str, lead_en: str) -> Decision:
     bp_text = f"{reading.systolic}/{reading.diastolic}"
-    if warm.hour <= now_hour:
-        when_hi, when_card = "अभी", "अभी"
-    else:
-        when_hi = hindi.clock_phrase(warm.hour) + " के बाद"
-        when_card = hindi.clock_digits(warm.hour) + " के बाद"
+    if warm.hour <= now_hour:      # already warm enough: no waiting, but a gentler walk
+        return Decision(
+            level=YELLOW, rule=rule,
+            title_hi="धूप है: धीरे और कम देर चलिए",
+            speech_hi=(f"{_bp_speech(reading)} {lead_hi} अभी धूप है, {_deg(warm.temp_c)} डिग्री। "
+                       "वॉक पर जा सकते हैं, पर आज धीरे और कम देर चलिए। गरम कपड़े पहनकर जाइए।"),
+            card_hi=f"BP {bp_text}। {lead_hi} अभी धूप है ({_deg(warm.temp_c)}°): वॉक अभी, धीरे और कम देर।",
+            title_en="Warm now: walk, but gently and shorter",
+            detail_en=f"{lead_en} It is already ≥ {WARM_ENOUGH_C:g}°C ({warm.temp_c:.1f}°C), so no wait.",
+            walk_after_hour=warm.hour, temp_now_c=temp_now, temp_at_walk_c=warm.temp_c,
+            follow_up=None, rules_checked=checked)
+    when_hi = hindi.clock_phrase(warm.hour) + " के बाद"
+    when_card = hindi.clock_digits(warm.hour) + " के बाद"
     return Decision(
         level=YELLOW, rule=rule,
         title_hi="धूप आने दीजिए",
@@ -272,7 +280,7 @@ def _wait_for(reading: Reading, rule: str, warm: HourTemp, now_hour: int,
         title_en=f"Wait for warmth: walk after {warm.hour:02d}:00",
         detail_en=f"{lead_en} First hour ≥ {WARM_ENOUGH_C:g}°C is {warm.hour:02d}:00 ({warm.temp_c:.1f}°C).",
         walk_after_hour=warm.hour, temp_now_c=temp_now, temp_at_walk_c=warm.temp_c,
-        follow_up="ask_waited" if warm.hour > now_hour else None, rules_checked=checked)
+        follow_up="ask_waited", rules_checked=checked)
 
 
 def _weather_unknown(reading: Reading, rule: str, checked: list, why_hi: str, why_en: str) -> Decision:

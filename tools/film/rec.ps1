@@ -1,0 +1,52 @@
+# Records only the Telegram Desktop window to clips\<name>.webm (VP9, 15 fps) until clips\.stop exists.
+# Uses the ffmpeg that ships with Playwright, so nothing extra is installed.
+# Usage:  & .\tools\film\rec.ps1 A3-photo        (stop:  New-Item clips\.stop)
+param([Parameter(Mandatory = $true)][string]$Name, [int]$Fps = 15)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public class RecWin {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+}
+'@
+[RecWin]::SetProcessDPIAware() | Out-Null
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$clips = Join-Path $root 'clips'; New-Item -ItemType Directory -Force $clips | Out-Null
+$stop = Join-Path $clips '.stop'; if (Test-Path $stop) { Remove-Item $stop }
+$out = Join-Path $clips "$Name.webm"
+$ffmpeg = Get-ChildItem (Join-Path $clips ".bin\ffmpeg.exe"), "$env:LOCALAPPDATA\ms-playwright\ffmpeg-*\ffmpeg-win64.exe", "$env:USERPROFILE\AppData\Local\ms-playwright\ffmpeg-*\ffmpeg-win64.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $ffmpeg) { throw "Playwright's ffmpeg not found: run 'npx playwright install ffmpeg'" }
+$tg = Get-Process Telegram | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+$r = New-Object RecWin+RECT; [RecWin]::GetWindowRect($tg.MainWindowHandle, [ref]$r) | Out-Null
+$w = ($r.R - $r.L) - (($r.R - $r.L) % 2); $h = ($r.B - $r.T) - (($r.B - $r.T) % 2)
+
+# This ffmpeg build has no pipe input, so frames go to a temporary .mjpeg file and are encoded at the end.
+$raw = Join-Path $clips "$Name.mjpeg"
+$in = [System.IO.File]::Create($raw)
+
+$bmp = New-Object System.Drawing.Bitmap $w, $h
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+$ep = New-Object System.Drawing.Imaging.EncoderParameters 1
+$ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 92L
+$frame = [TimeSpan]::FromSeconds(1.0 / $Fps); $clock = [Diagnostics.Stopwatch]::StartNew(); $n = 0
+Write-Host "REC $Name  (${w}x${h})  -> $out"
+while (-not (Test-Path $stop)) {
+  $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+  $ms = New-Object System.IO.MemoryStream
+  $bmp.Save($ms, $codec, $ep); $ms.WriteTo($in); $ms.Dispose(); $n++
+  # write a duplicate frame if we fell behind, so the clip plays at real speed
+  while ($clock.Elapsed.TotalSeconds -gt ($n + 1) / $Fps) {
+    $ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, $codec, $ep); $ms.WriteTo($in); $ms.Dispose(); $n++
+  }
+  $wait = [int](($n / $Fps - $clock.Elapsed.TotalSeconds) * 1000); if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+}
+$in.Close()
+Write-Host "Encoding $n frames..."
+& $ffmpeg.FullName -y -loglevel error -f image2pipe -c:v mjpeg -framerate $Fps -i $raw -c:v libvpx-vp9 -crf 24 -b:v 0 -deadline good -cpu-used 4 -row-mt 1 -pix_fmt yuv420p $out
+if ($LASTEXITCODE -eq 0) { Remove-Item $raw }
+Remove-Item $stop -ErrorAction SilentlyContinue
+Write-Host ("SAVED $out  ({0:N1} s, {1:N1} MB)" -f ($n / $Fps), ((Get-Item $out).Length / 1MB))

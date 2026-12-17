@@ -131,3 +131,10 @@ def test_never_mentions_medicine():
     (13, 30, "दोपहर डेढ़ बजे"), (8, 45, "सुबह पौने नौ बजे"), (12, 0, "दोपहर बारह बजे")])
 def test_hindi_clock(h, m, expected):
     assert hindi.clock_phrase(h, m) == expected
+
+
+def test_high_reading_when_already_warm_does_not_say_wait_for_the_sun():
+    warm_day = [HourTemp(h, 19.0) for h in range(5, 17)]
+    dec = decide(Reading(164, 96, 78), datetime(2026, 12, 17, 11, 29), warm_day)
+    assert dec.level == YELLOW and dec.walk_after_hour == 11
+    assert "धूप आने दीजिए" not in dec.title_hi + dec.speech_hi and "धीरे" in dec.title_hi
