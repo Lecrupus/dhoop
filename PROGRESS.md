@@ -4,6 +4,16 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**18:47**: **Bedrock works.** Converse on amazon.nova-lite-v1:0 in ap-southeast-2 answered "OK" (blocked from 08:02 to 17:32). Live smoke test on /api/try with a synthetic BP-screen image (drawn for the test, not a real machine, not committed): read 152/94 pulse 78, `path: bedrock`, `amazon.nova-lite-v1:0`, confidence 0.95, 601 ms, decision 🟢 R6. No code change needed: Bedrock was always the primary reader; Rekognition stays the labelled fallback. Hourly check stopped. Next: real photos of Papa's machine for eval/labels.csv, and re-film A9b/A9c so the console shows a Bedrock reading.
+
+**17:32**: Hourly Bedrock check: still "Operation not allowed". Plan B decision due 18:00.
+
+**16:32**: Hourly Bedrock check: still "Operation not allowed".
+
+**15:32**: Hourly Bedrock check: still "Operation not allowed".
+
+**14:32**: Hourly Bedrock check: still "Operation not allowed".
+
 **14:30**: **No crying wolf** (the reviewer's alert-fatigue condition). Family alerts now record why they started. If family is being reminded only because he went quiet (walk not reported, morning check-in missed), any message, photo or button from him ends the reminders (Step Functions task succeeds with `replied`) and family gets "उन्होंने जवाब दे दिया". Red BP, 🆘, reported symptoms and stop-walk symptoms keep repeating until a family member taps. 117 tests (7 new). Deployed.
 - **Live check, 14:10–14:12 (test profile, demo timers, labelled):** forced missed check-in → "क्या आप ठीक हैं?" unanswered → 🟠 family alert 14:11:20 → second reminder 14:12:20 (no reply yet, 60 s demo timer) → user typed a message → run ended 14:12:45 with `{"acked": false, "replied": true}`, log `silence_alert_ended why=missed_checkin`; no third reminder.
 
