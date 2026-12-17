@@ -4,6 +4,10 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**11:40**: Filming feature clips from Telegram Desktop (window recorder `tools/film/rec.ps1`, clips kept out of git). Recorded: A1 onboarding, A2 morning reminder (triggered by hand at 11:28; normally 05:45), A3 reading → walk → "लौट आया", A6 walk silence → "क्या आप ठीक हैं?" → family alerted (demo timers, labelled). Fixed two wording bugs seen on camera: a 🟡 card said "wait for the sun" and "walk now" together when it was already warm; "did you wait for the sun?" was asked after walks that weren't moved. 94 tests.
+- **Mistake (mine):** at 11:29 a tap on "आज वॉक नहीं" missed, because a voice note arrived and moved the buttons. That walk watch ran to the end and alerted the teammate's family account 4 times (11:30–11:34), then ended with "no answer". Lesson: re-take a screenshot after every bot reply before tapping, and check the webhook log that the tap arrived.
+- Product gap found: a new reading from him doesn't stop family re-alerts for a *silence* alert (he's evidently responsive). To fix.
+
 **11:05**: Phone test of 🆘: `/help` brought the button back (11:01:46), one tap → `sos` → Step Functions started and `AlertFamily` sent the alert (11:01:53). The run is waiting for the family account's tap; with no tap it re-alerts every 15 min, up to 4 times. Walk check-in not tried on the phone yet.
 
 **11:00**: **"Silence is the alarm"** shipped and deployed, from the user's question "what if my grandfather is dizzy and can't use the bot?" and "what if BP rises on the walk?".
