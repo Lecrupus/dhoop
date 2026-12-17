@@ -1,147 +1,153 @@
-"""Builds the demo video from the recorded clips. One source of truth: the EDIT list below
-drives the video, the burned-in captions and docs/demo-script.md.
+"""Builds the Dhoop demo video. One source of truth: the EDIT list below drives the picture,
+the narration, the burned-in captions, the .srt subtitles and docs/demo-script.md.
 
-    python tools/film/cut.py            # -> clips/dhoop-demo-draft.mp4 + docs/demo-script.md
+    python tools/film/cut.py      # -> clips/dhoop-demo.mp4, clips/dhoop-demo.srt, docs/demo-script.md
 
-Needs: clips/*.webm|mp4 (git-ignored), node + playwright (for cards), a full ffmpeg
-(imageio-ffmpeg), AWS credentials for Polly (ap-southeast-2).
+Inputs (git-ignored, recorded by tools/film/*): clips/W1-site-photo.mp4, clips/W2-site-escalate.mp4,
+clips/TG1-photo-to-voice.webm, clips/A9*.webm, eval/photos/real-02.jpg. Needs node + playwright,
+a full ffmpeg (clips/.ffpath, from imageio-ffmpeg), AWS credentials for Polly (ap-southeast-2), qrcode.
 
-Narration in this draft is Amazon Polly (Kajal, en-IN, neural): an AI voice, disclosed
-on the closing card and in the README. The final cut should be re-voiced by the team.
+Narration is Amazon Polly (Kajal, en-IN, neural): an AI voice, disclosed on the closing frame and in
+the README. The Hindi answers are Dhoop's own Polly output, recorded from the live site.
+Nothing is sped up. Time cut out of a recording is labelled on screen where it happens.
 """
-import base64, hashlib, json, os, re, subprocess, sys
+import base64, hashlib, io, json, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "clips"
 WORK = CLIPS / ".cut"
 FF = (CLIPS / ".ffpath").read_text().strip() if (CLIPS / ".ffpath").exists() else "ffmpeg"
-OUT = CLIPS / "dhoop-demo-draft.mp4"
-URL = "pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com"
+OUT = CLIPS / "dhoop-demo.mp4"
+URL = "https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com"
+STOCK = "0xc9d9e8"
 
-def img64(p):
-    return "data:image/jpeg;base64," + base64.b64encode(Path(p).read_bytes()).decode()
+# ---------------------------------------------------------------- real numbers, read from the recordings
+W1 = [json.loads(l) for l in (CLIPS / "W1-site-photo/result.json").read_text(encoding="utf-8").splitlines() if l.strip()][-1]
+FC = {h["hour"]: h["temp_c"] for h in W1["forecast"]}
+RD, DEC = W1["reading"], W1["decision"]
+USUAL, WALK_H, WALK_T = FC[6], DEC["walk_after_hour"], DEC["temp_at_walk_c"]
+GAIN = round(WALK_T - USUAL, 1)
+DATE = W1["now"][:10]                       # the forecast's own date
+UNIT_TESTS = 131                            # tests/unit, `python -m pytest -q` (18 Dec)
+
+
+def spoken(x):
+    """10.0 -> 'ten', 12.7 -> 'twelve point seven' (Polly reads digits well; this keeps the pace natural)."""
+    w = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
+    i, d = int(x), round((x - int(x)) * 10)
+    return w[i] + (f" point {w[d]}" if d else "")
+
+def img64(p, mime="image/jpeg"):
+    return f"data:{mime};base64," + base64.b64encode(Path(p).read_bytes()).decode()
+
+def qr64(text):
+    import qrcode
+    b = io.BytesIO(); qrcode.make(text, box_size=10, border=2).save(b, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 
 # ---------------------------------------------------------------- the edit
-# kind: card | site | phone | console
-# say: [(offset_s, text)]  narration (English, Polly)   hi: [(offset_s, file, max_s, hindi, english)]
+# kinds: scene (tools/film/scenes.html), site (website recording), phone (Telegram recording), console
+# say: [(offset_s, text)]   hi: [(offset_s, file glob, seconds, hindi, english)]   chips: [(from, to, text)]
 EDIT = [
-  dict(id="intro", beat="0:00 Team intro", kind="card", fit=0.2, fade_in=0.6, criterion="Demo Video (who made it)",
-       screen="Team DweepLakhsa presents: Dhoop",
-       html=lambda: """<div class=bg style="background:radial-gradient(circle at 50% 118%,#f6b24e 0,#f3c98a 22%,#f4e3c6 48%,#f7efe2 75%)"></div>
-<div style="position:absolute;left:0;right:0;top:300px;text-align:center">
-<div class=kick style="font-size:34px;letter-spacing:.18em">Team DweepLakhsa presents</div>
-<div style="font-size:150px;font-weight:800;line-height:1.05;margin-top:26px"><span class=hi style="color:#e8922e">धूप</span> Dhoop</div>
-<div class=mid style="margin-top:26px">Winter Hacks 2026 · WeMakeDevs × AWS Builder Center</div></div>""",
-       say=[(0.15, "Team Dweep Lakhsa presents: Dhoop.")]),
-  dict(id="open", beat="0:03 Person + painful moment", kind="card", fit=0.2, criterion="Idea & Impact (persona, winter moment, cited pain)",
-       screen="Papa's real BP photo + Patna 6 AM forecast",
-       html=lambda: f"""<div class=bg></div>
-<img src="{img64(ROOT/'eval/photos/real-02.jpg')}" style="position:absolute;left:110px;top:110px;height:760px;border-radius:26px;box-shadow:0 10px 40px rgba(0,0,0,.25)">
-<div class=side><div class=kick>Patna · December · 6:00 AM</div>
-<div class=big><span class=sun>10.4 °C</span> outside.<br>BP 147/106.</div>
-<div class=mid>Papa's real reading, on his own machine.<br>Should he step out for his walk now?</div>
-<div class=src>In North India, systolic BP ran 9 mmHg higher in winter than summer (Goyal et al., Indian Heart J 2018).<br>6 AM temperature: today's Open-Meteo forecast for Patna, 17 Dec.</div></div>""",
-       say=[(0.15, "Patna, December. Six A M, ten degrees, time for the morning walk. Papa's real reading: one forty-seven over one-oh-six. Should he step out now?")]),
+  dict(id="hook", beat="Hook: Papa, a cold morning, a real reading", kind="scene", fit=0.3,
+       criterion="Idea & Impact: one person, one winter moment, real data",
+       screen=f"Papa's real BP photo; Patna 6:00 AM forecast counts to {USUAL:.1f} °C; 147/106/92 counts up; 'Should he step out now?'",
+       data=lambda: dict(photo=img64(ROOT / "eval/photos/real-02.jpg"), date="18 Dec 2026" if DATE.endswith("12-18") else DATE,
+                         temp6=USUAL, sys=RD["systolic"], dia=RD["diastolic"], pulse=RD["pulse"]),
+       cues=dict(bpAt="L1+1.2", askAt="L1+3.6"),
+       say=[(0.3, f"Six in the morning in Patna. {spoken(USUAL).capitalize()} degrees outside, and it's time for the morning walk."),
+            (0, f"Papa's blood pressure monitor reads one forty-seven over one-oh-six. Should he go?")]),
 
-  dict(id="promise", beat="0:12 Promise + AWS by role", kind="card", fit=0.2, criterion="Built on AWS (services named by role by 0:30)",
-       screen="Dhoop: one photo → four AWS services, each a verb",
-       html=lambda: """<div class=bg></div>
-<div style="position:absolute;left:120px;top:110px;right:120px">
-<div class=kick>Dhoop · धूप · @DhoopSubahBot on Telegram</div>
-<div class=big>One photo of the BP machine.<br>One answer, out loud, in Hindi.</div>
-<table>
-<tr><td class=s>Amazon Bedrock</td><td>reads the BP screen (Nova Lite · Rekognition fallback)</td></tr>
-<tr><td class=s>AWS Lambda</td><td>decides with fixed rules + the hourly forecast: walk · wait for the sun · rest · 112</td></tr>
-<tr><td class=s>Amazon Polly</td><td>says it in Hindi (Kajal)</td></tr>
-<tr><td class=s>AWS Step Functions</td><td>keeps alerting the family until someone confirms</td></tr>
-<tr><td class=s>EventBridge · DynamoDB</td><td>wakes him before the walk · remembers every reading</td></tr>
-</table></div>""",
-       say=[(0.15, "He sends one photo. Amazon Bedrock reads the screen. Lambda's fixed rules check it against the hourly forecast. Amazon Polly tells him in Hindi: walk now, wait for the sun, or rest. If it's dangerous, Step Functions keeps alerting his family until someone calls.")]),
+  dict(id="intro", beat="Meet Dhoop", kind="scene", fit=0.4,
+       criterion="Demo Video: what it is and who it's for, in one line",
+       screen="Sunrise behind the Dhoop wordmark; one-line promise; Team DweepLakhsa",
+       say=[(0.4, "Meet Dhoop: a Hindi-first morning companion for elders, and the families who look out for them.")]),
 
-  dict(id="photo", beat="0:30 Product on real data", kind="site", src="W1-site-photo.mp4", tin=4.4, tout=30.4, criterion="Execution + Built on AWS (real photo → Bedrock, live URL)",
-       screen="Live site, 1080p: Papa's photo uploaded → Bedrock reads 147/106/92 → strip moves walk 6→8 AM → 'How AWS powers this'",
-       say=[(0.15, "Here's that exact photo, on our live site. Amazon Bedrock reads it: one forty-seven, one-oh-six, pulse ninety-two."),
-            (8.5, "Today's real forecast says: wait for the sun."),
-            (22.2, "Every step is on screen: the model, the rule, the voice.")],
-       hi=[(11.7, "W1-site-photo/audio-*.mp3", 10.5,
-            "आपका BP ऊपर का 147, नीचे का 106 है। यह ज़्यादा है। धूप आने दीजिए। सुबह आठ बजे के बाद वॉक पर जाइए…",
-            "Your BP is 147 over 106. That's high. Let the sun come up. Walk after 8 AM…")]),
+  dict(id="telegram", beat="Real photo to Hindi answer, on Telegram", kind="phone", src="TG1-photo-to-voice.webm",
+       parts=[(3.6, 8.2, "826:900:0:380"), (14.3, 16.6, "826:900:0:620"), (23.4, 31.2, "826:900:0:620"), (35.6, 41.8, "826:900:0:620")],
+       criterion="Execution + Built on AWS: a real photo read by Bedrock, answered by Polly",
+       screen="Telegram (tester profile): photo pasted and sent → reading card 147/106 · 92 → 'धूप आने दीजिए' → buttons → Hindi voice note playing",
+       label="Real photo · Telegram · our tester profile · demo timers",
+       callouts=[(0.3, "Photo of the BP machine", "मशीन की फ़ोटो"),
+                 (6.9, f"Read by Amazon Bedrock: {RD['systolic']}/{RD['diastolic']} · pulse {RD['pulse']}", "नंबर पढ़े गए"),
+                 (8.6, f"Answer in Hindi: wait for the sun, walk after {WALK_H}:00 ({WALK_T:.1f}°)", "धूप आने दीजिए"),
+                 (11.4, "Buttons: 'I feel unwell' · 'Numbers are wrong'", "कोई तकलीफ़ है · नंबर ग़लत हैं"),
+                 (14.6, "Hindi voice note: Amazon Polly", "हिंदी में आवाज़")],
+       chips=[(6.8, 9.6, "Cut: 7 s while the photo uploads and is read")],
+       say=[(0.3, "Papa does just one thing. He takes a photo of the machine, and sends it on Telegram."),
+            (6.9, f"Amazon Bedrock reads the numbers, and the answer comes back in Hindi. Wait for the sun: walk after {spoken(WALK_H)}.")],
+       hi=[(14.5, "W1-site-photo/audio-*.mp3", 6.2, "आपका BP ऊपर का 147, नीचे का 106 है। यह ज़्यादा है। धूप आने दीजिए।",
+            "Your BP is 147 over 106. That's high. Let the sun come up.")]),
 
-  dict(id="tg-photo", beat="0:55 Same thing on his phone", kind="phone", src="A3-reading-and-walk-back.webm", tin=13.0, tout=20.4, criterion="Design & Usability (where elders already are: Telegram, voice)",
-       screen="Telegram: photo in → card + Hindi voice note out", label=("Papa's phone · Telegram", "Photo in.<br>Hindi voice note out."),
-       say=[(0.15, "On his phone it's just Telegram: a photo in, a Hindi voice note back. Nothing to install, nothing to read.")]),
+  dict(id="website", beat="The same check on the website", kind="site", src="W1-site-photo.mp4",
+       parts=[(3.0, 12.2), (22.6, 33.4)],
+       criterion="Design & Usability: answer first, numbers he can fix, an honest forecast",
+       screen="Live site: photo upload → readings fill (147/106/92) → answer with postmark → morning strip (usual 6:00 vs walk after 8:00)",
+       chips=[(9.2, 11.6, "Cut: 10 s (voice playing, scrolling)")],
+       say=[(0.3, "The same check works on our website, with no login."),
+            (0, "The numbers land in three boxes he can correct, and the answer gets its postmark."),
+            (9.4, f"The morning strip shows why: {spoken(USUAL)} degrees at six, {spoken(WALK_T)} after {spoken(WALK_H)}."),
+            (0, "Warmer is not a medical all-clear, so it still says: go only if you feel completely fine.")]),
 
-  dict(id="tg-sos", beat="1:07 Unwell → one button", kind="phone", src="A5-sos-one-tap.webm", tin=15.4, tout=27.6, criterion="Idea & Impact (safety loop closes on a human)",
-       screen="Telegram: 🆘 'तबीयत ठीक नहीं' → family alert → '✅ मैंने कॉल कर लिया'", label=("Feeling unwell", "One big button.<br>Family alerted until someone calls."),
-       say=[(0.15, "Feeling unwell? One big button, no typing."), (0.0, "His family is alerted at once, and the alert repeats, again and again, until someone taps: I called."), (0.0, "That tap closes the loop.")]),
+  dict(id="family", beat="Family alerts: a real Step Functions run", kind="site", src="W2-site-escalate.mp4",
+       parts=[(3.0, 16.6), (26.9, 46.6)],
+       criterion="Built on AWS + Idea & Impact: the loop closes on a person, honestly worded",
+       screen="Live site: 186/104 → red → timeline (Step Functions) → re-check 184/102 → son's phone mock-up → 'मैंने कॉल कर लिया' → run finished",
+       chips=[(13.6, 16.6, "Cut: 10 s of the demo rest (demo 20 s, real 15 min)")],
+       say=[(0.3, "When the numbers are dangerous, Papa isn't left alone with them."),
+            (0, "One eighty-six over one-oh-four: no walk. Step Functions starts a real run, and waits."),
+            (0, "In real life he rests fifteen minutes; here, twenty seconds. Then it asks him to measure again."),
+            (0, "Still one eighty-four. So his son is alerted, again and again, up to four times, until someone taps: I called."),
+            (0, "That tap only means someone says they called. If nobody answers, Papa is told to call someone himself, or one-one-two.")]),
 
-  dict(id="expert", beat="1:22 Expert review → rule changes", kind="card", fit=0.2, criterion="Idea & Impact (real expert evidence; what we changed because of it)",
-       screen="Medical review card: recorded call quotes → the rule each one changed",
-       html=lambda: """<div class=bg></div>
-<div style="position:absolute;left:110px;right:110px;top:80px">
-<div class=kick>Every threshold reviewed on a recorded call · 4th-year MBBS student, 17 Dec</div>
-<div class=big style="font-size:58px">What the expert said → what we changed</div>
-<table style="font-size:31px;margin-top:28px">
-<tr><td style="width:47%">“keep dizziness alone as sit down and alert family unless paired with other red flags”</td><td class=s style="white-space:normal">Dizziness alone: sit down, no walk, family told. Chest pain, breathlessness, cold sweat, vomiting: call 112</td></tr>
-<tr><td>Resting pulse “over 100 is already worth a yellow warning”</td><td class=s style="white-space:normal">Pulse 101–120 → wait, don't walk yet</td></tr>
-<tr><td>2 minutes is “slightly tight for an elder… 3 minutes gives them time”</td><td class=s style="white-space:normal">Symptom check waits 3 min before telling family</td></tr>
-<tr><td>“as long as it avoids alert fatigue”</td><td class=s style="white-space:normal">If he replies, the silence alerts stop</td></tr>
-<tr><td>Biggest risk: “OCR misreading [the] BP number”</td><td class=s style="white-space:normal">Fallback reader must find all 3 numbers, or he is asked to type them</td></tr>
-</table>
-<div class=src style="font-size:25px">Quotes word for word from the call; [brackets] = our transcription fixes. Named by role, agreed to be quoted. 14 new tests (126 total). Not built yet: a 12–14 °C limit for frailer 75+ (we don't store age).</div>
-</div>""",
-       say=[(0.15, "We had a medical student review every threshold on a recorded call, and changed the rules. Dizziness alone now means sit down, no walk, family told. Chest pain or a cold sweat means one one two. A pulse over a hundred means wait. And if he replies, the alerts stop: no alert fatigue.")]),
+  dict(id="arch", beat="How AWS fits", kind="scene", fit=0.5,
+       criterion="Built on AWS: each service is a verb in the story",
+       screen="Animated data flow: photo → Bedrock (Rekognition backup) → Lambda rules + Open-Meteo → Polly; branch: Step Functions, EventBridge, DynamoDB",
+       cues=dict(a0="L0", a1="L0+1.2", a2="L0+2.6", a3="L1", a4="L1+1.6", a5="L1+3.4", a6="L2", a7="L2+1.8", a8="L2+3.6", motto="L3"),
+       say=[(0.3, "The photo goes to Amazon Bedrock, with Rekognition as a backup."),
+            (0, "Lambda checks fixed rules against the Open-Meteo forecast, and Polly speaks the answer in Hindi."),
+            (0, "Step Functions runs the follow-ups, EventBridge the morning reminder, and DynamoDB keeps every reading."),
+            (0, "AI reads. Rules decide. People stay in the loop.")]),
 
-  dict(id="proof", beat="1:33 PROOF MOMENT, one take", kind="site", src="W2-site-escalate.mp4", tin=2.0, tout=42.2, criterion="Demo Video (proof in one take) + Built on AWS (real Step Functions run)",
-       screen="Live site, one unbroken take: 186/104 → red → real Step Functions run → re-check 184/102 → son's alert → 'I called' → run finished",
-       badge="One take · real AWS run · demo wait 20 s (real: 15 min)",
-       say=[(0.15, "Now one take, live on AWS. One eighty-six over one-oh-four."),
-            (4.9, "Lambda's rule says: no walk. Rest fifteen minutes, then check again."),
-            (10.2, "Step Functions starts a real run, and waits: twenty seconds here, fifteen minutes in real life."),
-            (16.6, "The run is paused on a task token. Nothing moves until he sends a new reading, or the timer runs out."),
-            (23.6, "Now it asks him to check again, and he sends a new reading."),
-            (27.1, "Still one eighty-four. So it alerts his son, and keeps alerting until the son taps: I called."),
-            (0.0, "No tap? It alerts again, up to four times."),
-            (0.0, "Done. Closed by a human.")]),
+  dict(id="medical", beat="Medical feedback → changes", kind="scene", fit=0.5,
+       criterion="Idea & Impact: real expert evidence and what changed because of it",
+       screen="Five feedback cards: quote → risk → change (dizziness, pulse, 3-minute window, alert fatigue, OCR)",
+       cues=dict(m1="L0+1.2", m2="L1", m3="L1+2.2", m4="L2", m5="L2+2.2", noteAt="L2+2.6"),
+       say=[(0.3, "A fourth-year medical student reviewed our thresholds on a recorded call."),
+            (0, "Dizziness alone now means: sit down and tell the family. A cold sweat means one-one-two."),
+            (0, "A resting pulse over a hundred means wait. And when Papa replies, the alerts stop.")]),
 
-  dict(id="aws", beat="2:14 AWS consoles", kind="console", parts=[("A9a-stepfunctions-graph.webm", 0.0, 4.2), ("A9b-cloudwatch-decisions.webm", 2.0, 6.6), ("A9c-dynamodb-reading.webm", 6.0, 12.2)],
-       criterion="Built on AWS (consoles: Step Functions graph, CloudWatch decision log, DynamoDB item)",
-       screen="AWS console: Step Functions graph → CloudWatch decision log → DynamoDB reading item (ap-southeast-2; account ID cropped)",
-       say=[(0.15, "Behind it: the real Step Functions run, state by state, in the AWS console."),
-            (4.3, "Every decision, with its rule, logged in CloudWatch."),
-            (8.9, "Every reading, in DynamoDB. Code, not AI, makes the safety call.")]),
+  dict(id="proof", beat="It really runs: AWS consoles", kind="console",
+       parts=[("A9a-stepfunctions-graph.webm", 0.0, 5.4), ("A9b-cloudwatch-decisions.webm", 2.0, 7.4), ("A9c-dynamodb-reading.webm", 6.0, 11.4)],
+       criterion="Built on AWS: real consoles, account details cropped",
+       screen="AWS console: Step Functions execution graph → CloudWatch decision log → DynamoDB reading item (ap-southeast-2)",
+       chips=[(0, 16.2, "Real AWS console · account details cropped")],
+       say=[(0.3, "And it really runs. Here is a Step Functions run, state by state, in the AWS console."),
+            (5.6, "Every decision is logged in CloudWatch, with the rule that made it."),
+            (11.0, "And every reading is stored in DynamoDB, with the model that read it.")]),
 
-  dict(id="tally", beat="2:36 Before/after tally", kind="card", fit=0.2, criterion="Idea & Impact (the number that changed) + honesty",
-       screen="Tally: 6 AM walk at 10.4 °C → 8 AM at 13.9 °C (+3.5 °C); limits; URL",
-       html=lambda: f"""<div class=bg></div><div class=tally>
-<div class=kick>Papa · Patna · today's forecast</div>
-<div class=row><div class="box before"><div class=n>10.4 °C</div><div class=l>Without Dhoop: walk at 6:00 AM</div></div>
-<div class=box><div class=n>13.9 °C</div><div class=l>With Dhoop: walk after 8:00 AM, BP 147/106</div></div></div>
-<div class=gain>+3.5 °C warmer walk</div>
-<div class=facts>Bedrock read 2 of 2 real BP photos exactly · 126 tests · rules reviewed by a medical student<br>
-Not a doctor: it never talks about medicine. Real mornings with our families: Fri 18 – Sun 20 Dec.<br>
-Narration: Amazon Polly AI voice (draft).</div>
-<div class=url>Try it, no login: {URL}</div></div>""",
-       say=[(0.15, "Without Dhoop, a six A M walk at ten point four degrees. With Dhoop, after eight, at thirteen point nine. Three and a half degrees warmer. Try it yourself, no login.")]),
-  dict(id="outro", beat="2:50 Team outro", kind="card", fit=1.0, fade_out=0.9, criterion="Demo Video (links, who made it)",
-       screen="Dhoop · Team DweepLakhsa · live URL + Telegram bot",
-       html=lambda: f"""<div class=bg style="background:radial-gradient(circle at 50% -10%,#f6b24e 0,#f3c98a 20%,#f4e3c6 46%,#f7efe2 75%)"></div>
-<div style="position:absolute;left:0;right:0;top:250px;text-align:center">
-<div style="font-size:120px;font-weight:800;line-height:1.05"><span class=hi style="color:#e8922e">धूप आने दीजिए</span></div>
-<div class=mid style="font-size:46px;margin-top:18px">Let the sun come up first.</div>
-<div class=url style="font-size:36px;margin-top:56px">Try it, no login: {URL}</div>
-<div class=url style="font-size:36px;margin-top:10px">Telegram: @DhoopSubahBot</div>
-<div class=kick style="margin-top:56px;letter-spacing:.14em">Team DweepLakhsa · Winter Hacks 2026</div>
-<div class=src style="text-align:center">Built on AWS · narration: Amazon Polly AI voice (draft)</div></div>""",
-       say=[(0.15, "Dhoop. Let the sun come up first. From team Dweep Lakhsa.")]),
+  dict(id="tally", beat="What is real so far", kind="scene", fit=0.6,
+       criterion="Idea & Impact: honest numbers, the number that changed",
+       screen=f"Count-ups: 2/2 real photos read exactly · {UNIT_TESTS} tests · +{GAIN} °C warmer walk (today's forecast) · 1 medical review",
+       data=lambda: dict(photos_exact=2, photos_total=2, tests=UNIT_TESTS, gain=GAIN, usual=USUAL, walk=WALK_T, walkH=WALK_H, reviews=1),
+       cues=dict(t1="L0", t2="L0+2.4", t3="L1", t4="L1+2.5", honestAt="L1+3"),
+       say=[(0.3, f"So far: two real BP photos, both read exactly, and {UNIT_TESTS} automated tests."),
+            (0, f"On this morning's forecast, the walk is {spoken(GAIN)} degrees warmer: a forecast, not a health result. Real family mornings start today.")]),
+
+  dict(id="close", beat="Close", kind="scene", fit=2.2, fade_out=1.0,
+       criterion="Demo Video: memorable close, links",
+       screen="'धूप आने दीजिए। Let the sun come up first.' · live URL · @DhoopSubahBot · QR code · Team DweepLakhsa",
+       data=lambda: dict(url=URL.replace("https://", ""), qr=qr64(URL)),
+       say=[(0.3, "Dhoop brings a little sunlight into an everyday morning, and keeps the family close."),
+            (0, "Let the sun come up first. From team Dweep Lakhsa.")]),
 ]
 
 # ---------------------------------------------------------------- helpers
-def run(*a, quiet=True):
+def run(*a):
     r = subprocess.run([str(x) for x in a], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
-        sys.exit(f"FAILED: {' '.join(map(str, a))[:300]}\n{r.stderr[-1500:]}")
+        sys.exit(f"FAILED: {' '.join(map(str, a))[:300]}\n{r.stderr[-2000:]}\n{r.stdout[-500:]}")
     return r
 
 def duration(p):
@@ -150,31 +156,36 @@ def duration(p):
 
 def polly(text):
     WORK.mkdir(parents=True, exist_ok=True)
-    f = WORK / f"say-{hashlib.sha1(text.encode()).hexdigest()[:10]}.mp3"
+    ssml = f'<speak><prosody rate="96%">{text}</prosody></speak>'
+    f = WORK / f"say-{hashlib.sha1(ssml.encode()).hexdigest()[:10]}.mp3"
     if not f.exists():
         import boto3
         r = boto3.client("polly", region_name="ap-southeast-2").synthesize_speech(
-            Engine="neural", VoiceId="Kajal", LanguageCode="en-IN", OutputFormat="mp3", SampleRate="24000",
-            TextType="ssml", Text=f"<speak>{text}</speak>")
+            Engine="neural", VoiceId="Kajal", LanguageCode="en-IN", OutputFormat="mp3", SampleRate="24000", TextType="ssml", Text=ssml)
         f.write_bytes(r["AudioStream"].read())
     return f
 
-SHOW = [("one forty-seven over one-oh-six", "147/106"), ("one forty-seven, one-oh-six, pulse ninety-two", "147, 106, pulse 92"),
-        ("One eighty-six over one-oh-four", "186/104"), ("one eighty-four", "184"), ("one one two", "112"),
-        ("Six A M, ten degrees", "6 AM, 10 °C"), ("Without Dhoop, a six A M walk at ten point four degrees", "Without Dhoop: a 6 AM walk at 10.4 °C"), ("With Dhoop, after eight, at thirteen point nine", "With Dhoop: after 8 AM, at 13.9 °C"),
-        ("after eight, at thirteen point nine", "after 8 AM, at 13.9 °C"), ("Three and a half degrees", "3.5 °C"),
-        ("twenty seconds", "20 seconds"), ("fifteen minutes", "15 minutes"), ("over a hundred", "over 100"), ("B P", "BP"), ("A M", "AM"), ("Dweep Lakhsa", "DweepLakhsa")]
+SHOW = [("one forty-seven over one-oh-six", "147/106"), ("One eighty-six over one-oh-four", "186/104"), ("one eighty-four", "184"),
+        ("one-one-two", "112"), ("over a hundred", "over 100"), ("fifteen minutes", "15 minutes"), ("twenty seconds", "20 seconds"),
+        ("three minutes, not two", "3 minutes, not 2"), ("Dweep Lakhsa", "DweepLakhsa"), (f"{UNIT_TESTS} automated", f"{UNIT_TESTS} automated")]
 
-def split_caption(text, limit=78):
-    """Sentence-sized caption chunks (at most ~2 lines each), numbers as numerals."""
+def shown(text):
     for a, b in SHOW:
         text = text.replace(a, b)
+    for x in sorted({USUAL, WALK_T, GAIN}, key=lambda v: -len(spoken(v))):
+        text = text.replace(spoken(x).capitalize(), f"{x:.1f}").replace(spoken(x), f"{x:.1f}")
+    text = re.sub(r"\b(\d+\.\d) degrees\b", r"\1 °C", text)
+    text = text.replace(f"after {spoken(WALK_H)}", f"after {WALK_H}:00").replace("at six", "at 6:00")
+    return text
+
+def split_caption(text, limit=80):
+    """Sentence-sized chunks of at most two lines, numbers as numerals."""
+    text = shown(text)
     parts = [p.strip() for p in re.split(r"(?<=[.?!:])\s+", text) if p.strip()]
     out = []
     for p in parts:
         while len(p) > limit:
-            cut = p.rfind(", ", 0, limit)
-            cut = cut if cut > 20 else p.rfind(" ", 0, limit)
+            cut = p.rfind(", ", 0, limit); cut = cut if cut > 20 else p.rfind(" ", 0, limit)
             out.append(p[:cut + 1].strip()); p = p[cut + 1:].strip()
         if out and (len(p) < 18 or len(out[-1]) < 18) and len(out[-1]) + len(p) <= 90:
             out[-1] += " " + p
@@ -182,55 +193,70 @@ def split_caption(text, limit=78):
             out.append(p)
     return out
 
-def caption_html(text, small=None, badge=None):
-    h = f'<div class=cap>{text}{f"<small>{small}</small>" if small else ""}</div>' if text else ""
-    return h + (f'<div class=badge>{badge}</div>' if badge else "")
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-# ---------------------------------------------------------------- build
+# ---------------------------------------------------------------- layout (captions live in a band, never over the interface)
+SITE_W, SITE_H, SITE_Y = 1652, 929, 8            # site / console picture: 86 % scale, top; caption band below
+PHONE_H, PHONE_X, PHONE_Y = 1020, 90, 30
+
+def cap_png(text, small, where):
+    box = {"band": "left:50%;transform:translateX(-50%);bottom:18px;max-width:1500px",
+           "right": "left:1100px;right:60px;bottom:44px;transform:none",
+           "scene": "left:50%;transform:translateX(-50%);bottom:34px;max-width:1500px"}[where]
+    sub = f'<small lang="en">{esc(small)}</small>' if small else ""
+    return f'<div class=cap style="{box}">{text}{sub}</div>'
+
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
-    cards, plan, t = [], [], 0.0
+    cards, t = [], 0.0
     for s in EDIT:
-        if s.get("fit") is not None:
-            s["dur"] = max(off + duration(polly(text)) for off, text in s["say"]) + s["fit"]
-        if s["kind"] in ("site", "phone"):
-            s["dur"] = s["tout"] - s["tin"]
-        elif s["kind"] == "console":
-            s["dur"] = sum(b - a for _, a, b in s["parts"])
-        s["t0"] = t
-        if "html" in s:
-            cards.append(dict(out=str(WORK / f"card-{s['id']}.png"), html=s["html"]()))
-        if s["kind"] == "phone":
-            k, line = s["label"]
-            cards.append(dict(out=str(WORK / f"card-{s['id']}.png"), html=f'<div class=bg></div><div class=side style="left:820px;top:230px"><div class=kick>{k}</div><div class=big style="font-size:64px">{line}</div><div class=src>🎬 Recorded on our tester profile with demo timers (seconds instead of minutes).</div></div>'))
-        # narration + captions
-        s["audio"], s["caps"] = [], []
-        prev_end, timed = 0.0, []
+        # timing: lines chain, segment length comes from the parts or from the narration
+        s["audio"], s["caps"], timed, prev = [], [], [], 0.0
         for off, text in s.get("say", []):
             f = polly(text); d = duration(f)
-            off = max(off, prev_end + 0.15); prev_end = off + d; timed.append((off, text))
-            if off + d > s["dur"] + 0.05:
-                print(f"  ! {s['id']}: line at {off}s runs {off + d - s['dur']:.1f}s past the segment")
+            off = max(off, prev + 0.12); prev = off + d; timed.append((off, text, f, d))
+        for off, pattern, mx, hi, en in s.get("hi", []):
+            prev = max(prev, off + mx)
+        if s["kind"] in ("site", "phone"):
+            s["dur"] = sum(p[1] - p[0] for p in s["parts"])
+        elif s["kind"] == "console":
+            s["dur"] = sum(b - a for _, a, b in s["parts"])
+        else:
+            s["dur"] = prev + s.get("fit", 0.4)
+        if prev > s["dur"] + 0.05:
+            print(f"  ! {s['id']}: narration ends {prev - s['dur']:.1f}s after the picture")
+        s["t0"] = t; s["say"] = [(o, x) for o, x, _, _ in timed]
+        def cue(v):
+            if isinstance(v, str):
+                m = re.match(r"L(\d+)(?:\+([\d.]+))?$", v)
+                return round(timed[int(m[1])][0] + float(m[2] or 0), 2)
+            return v
+        s["cues"] = {k: cue(v) for k, v in s.get("cues", {}).items()}
+        where = {"phone": "right", "site": "band", "console": "band"}.get(s["kind"], "scene")
+        for off, text, f, d in timed:
             s["audio"].append((t + off, f, None))
-            chunks = split_caption(text); total_chars = sum(len(c) for c in chunks); at = off
+            chunks = split_caption(text); total = sum(len(c) for c in chunks); at = off
             for c in chunks:
-                span = d * len(c) / total_chars
-                s["caps"].append((at, min(at + span + (0.25 if c is chunks[-1] else 0.0), s["dur"]), c, None)); at += span
-        if timed:
-            s["say"] = timed
-        for off, pattern, max_s, hi, en in s.get("hi", []):
-            f = sorted(CLIPS.glob(pattern))[-1]; d = min(duration(f), max_s)
-            s["audio"].append((t + off, f, max_s))
-            s["caps"].append((off, off + d + 0.3, f'<span class=hi>{hi}</span>', en))
-        spans = sorted((a, b) for a, b, _, _ in s["caps"])
-        for (a1, b1), (a2, b2) in zip(spans, spans[1:]):
-            if a2 < b1 - 0.3 and b1 - a2 > 0.3:
-                print(f"  ! {s['id']}: lines overlap at {a2:.1f}s (previous ends {b1:.1f}s)")
+                span = d * len(c) / total
+                s["caps"].append((at, min(at + span + (0.2 if c is chunks[-1] else 0), s["dur"]), esc(c), None)); at += span
+        for off, pattern, mx, hi, en in s.get("hi", []):
+            f = sorted(CLIPS.glob(pattern))[-1]
+            s["audio"].append((t + off, f, mx))
+            s["caps"].append((off, min(off + mx, s["dur"]), f'<span lang="hi">{esc(hi)}</span>', en))
         for i, (a, b, text, small) in enumerate(s["caps"]):
-            cards.append(dict(out=str(WORK / f"cap-{s['id']}-{i}.png"), transparent=True,
-                              html=caption_html(text, small)))
-        if s.get("badge"):
-            cards.append(dict(out=str(WORK / f"badge-{s['id']}.png"), transparent=True, html=caption_html("", badge=s["badge"])))
+            cards.append(dict(out=str(WORK / f"cap-{s['id']}-{i}.png"), transparent=True, html=cap_png(text, small, where)))
+        for i, (a, b, text) in enumerate(s.get("chips", [])):
+            pos = "left:150px;top:24px" if s["kind"] != "phone" else "left:110px;top:50px"
+            cards.append(dict(out=str(WORK / f"chip-{s['id']}-{i}.png"), transparent=True,
+                              html=f'<div class=chip style="{pos}">{esc(text)}</div>'))
+        if s["kind"] == "phone":
+            for k in range(len(s["callouts"])):
+                items = "".join(f'<li class="{"now" if j == k else ""}"><b>{esc(en)}</b><span lang="hi">{esc(hi)}</span></li>'
+                                for j, (_, en, hi) in enumerate(s["callouts"][:k + 1]))
+                cards.append(dict(out=str(WORK / f"call-{s['id']}-{k}.png"), transparent=True,
+                                  html=f'<ol class=calls>{items}</ol>'))
+            cards.append(dict(out=str(WORK / f"call-{s['id']}-base.png"), html=f'<div class=stage></div><p class=label>{esc(s["label"])}</p>'))
         t += s["dur"]
     total = t
     print(f"cut length {total:.1f} s ({int(total // 60)}:{total % 60:04.1f})")
@@ -238,40 +264,58 @@ def main():
     spec = WORK / "cards.json"; spec.write_text(json.dumps(cards, ensure_ascii=False), encoding="utf-8")
     run("node", ROOT / "tools/film/cards.js", spec)
 
-    # segments
     segs = []
     for s in EDIT:
         out = WORK / f"seg-{s['id']}.mp4"; segs.append(out)
         ins, fc = [], []
-        if s["kind"] == "card":
-            ins += ["-loop", "1", "-t", f"{s['dur']:.3f}", "-i", WORK / f"card-{s['id']}.png"]
+        if s["kind"] == "scene":
+            sp = WORK / f"scene-{s['id']}.json"
+            sp.write_text(json.dumps(dict(name=s["id"], dur=round(s["dur"], 3), data=s["data"]() if "data" in s else {},
+                                          cues=s.get("cues", {}), out=str(WORK / f"scene-{s['id']}.mp4"), ffmpeg=FF)), encoding="utf-8")
+            run("node", ROOT / "tools/film/scene-rec.js", sp)
+            ins += ["-i", WORK / f"scene-{s['id']}.mp4"]
             fc.append("[0:v]fps=30,format=rgba[base]")
         elif s["kind"] == "site":
-            ins += ["-ss", f"{s['tin']:.3f}", "-t", f"{s['dur']:.3f}", "-i", CLIPS / s["src"]]
-            fc.append("[0:v]fps=30,scale=1920:1080,format=rgba[base]")
-        elif s["kind"] == "phone":
-            ins += ["-loop", "1", "-t", f"{s['dur']:.3f}", "-i", WORK / f"card-{s['id']}.png",
-                    "-ss", f"{s['tin']:.3f}", "-t", f"{s['dur']:.3f}", "-i", CLIPS / s["src"]]
-            fc.append("[1:v]fps=30,scale=-2:1000:flags=lanczos,pad=iw+12:ih+12:6:6:color=0x11141f[ph]")
-            fc.append("[0:v]fps=30,format=rgba[bg];[bg][ph]overlay=200:34:shortest=1[base]")
+            for j, (a, b) in enumerate(s["parts"]):
+                ins += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", CLIPS / s["src"]]
+                fc.append(f"[{j}:v]fps=30,scale={SITE_W}:{SITE_H}:flags=lanczos,setsar=1[p{j}]")
+            n = len(s["parts"])
+            fc.append(f"{''.join(f'[p{j}]' for j in range(n))}concat=n={n}:v=1:a=0[cl]")
+            fc.append(f"color=c={STOCK}:s=1920x1080:r=30:d={s['dur']:.3f}[bg]")
+            fc.append(f"[bg][cl]overlay={(1920 - SITE_W) // 2}:{SITE_Y}:shortest=1,format=rgba[base]")
         elif s["kind"] == "console":
-            parts = []
             for j, (src, a, b) in enumerate(s["parts"]):
                 ins += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", CLIPS / src]
-                fc.append(f"[{j}:v]fps=30,scale=1920:-2:flags=lanczos,pad=1920:1080:0:0:color=0x11141f,setsar=1[p{j}]")
-                parts.append(f"[p{j}]")
-            fc.append(f"{''.join(parts)}concat=n={len(parts)}:v=1:a=0,format=rgba[base]")
-        n_in = sum(1 for x in ins if x == "-i")
+                fc.append(f"[{j}:v]fps=30,scale={SITE_W}:-2:flags=lanczos,pad={SITE_W}:{SITE_H}:0:(oh-ih)/2:color=0x11141f,setsar=1[p{j}]")
+            n = len(s["parts"])
+            fc.append(f"{''.join(f'[p{j}]' for j in range(n))}concat=n={n}:v=1:a=0[cl]")
+            fc.append(f"color=c={STOCK}:s=1920x1080:r=30:d={s['dur']:.3f}[bg]")
+            fc.append(f"[bg][cl]overlay={(1920 - SITE_W) // 2}:{SITE_Y}:shortest=1,format=rgba[base]")
+        elif s["kind"] == "phone":
+            ins += ["-loop", "1", "-t", f"{s['dur']:.3f}", "-i", WORK / f"call-{s['id']}-base.png"]
+            for j, (a, b, crop) in enumerate(s["parts"]):
+                ins += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", CLIPS / s["src"]]
+                fc.append(f"[{j + 1}:v]fps=30,crop={crop},scale=-2:{PHONE_H}:flags=lanczos,setsar=1[p{j}]")
+            n = len(s["parts"])
+            fc.append(f"{''.join(f'[p{j}]' for j in range(n))}concat=n={n}:v=1:a=0,pad=iw+16:ih+16:8:8:color=0x11141f[ph]")
+            fc.append(f"[0:v]fps=30,format=rgba[bg];[bg][ph]overlay={PHONE_X}:{PHONE_Y}:shortest=1[base0]")
+            cur = "base0"; nin = 1 + n
+            starts = [a for a, _, _ in s["callouts"]] + [s["dur"]]
+            for k in range(len(s["callouts"])):
+                ins += ["-i", WORK / f"call-{s['id']}-{k}.png"]
+                fc.append(f"[{cur}][{nin}:v]overlay=0:0:enable='between(t,{starts[k]:.2f},{starts[k + 1]:.2f})'[c{k}]")
+                cur = f"c{k}"; nin += 1
+            fc.append(f"[{cur}]format=rgba[base]")
+        nin = sum(1 for x in ins if x == "-i")
         cur = "base"
         overlays = [(WORK / f"cap-{s['id']}-{i}.png", a, b) for i, (a, b, _, _) in enumerate(s["caps"])]
-        if s.get("badge"):
-            overlays.append((WORK / f"badge-{s['id']}.png", 0, s["dur"]))
+        overlays += [(WORK / f"chip-{s['id']}-{i}.png", a, b) for i, (a, b, _) in enumerate(s.get("chips", []))]
         for k, (png, a, b) in enumerate(overlays):
             ins += ["-i", png]
-            fc.append(f"[{cur}][{n_in + k}:v]overlay=0:0:enable='between(t,{a:.2f},{b:.2f})'[o{k}]")
+            fc.append(f"[{cur}][{nin + k}:v]overlay=0:0:enable='between(t,{a:.2f},{b:.2f})'[o{k}]")
             cur = f"o{k}"
-        fades = (f",fade=t=in:st=0:d={s['fade_in']}" if s.get("fade_in") else "") + (f",fade=t=out:st={s['dur'] - s['fade_out']:.3f}:d={s['fade_out']}" if s.get("fade_out") else "")
-        fc.append(f"[{cur}]format=yuv420p,trim=duration={s['dur']:.3f},setpts=PTS-STARTPTS{fades}[v]")
+        fade = f",fade=t=out:st={s['dur'] - s['fade_out']:.3f}:d={s['fade_out']}" if s.get("fade_out") else ""
+        fc.append(f"[{cur}]format=yuv420p,trim=duration={s['dur']:.3f},setpts=PTS-STARTPTS{fade}[v]")
         run(FF, "-y", "-loglevel", "error", *ins, "-filter_complex", ";".join(fc), "-map", "[v]",
             "-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", out)
         print(f"  segment {s['id']:9s} {s['dur']:5.1f} s")
@@ -280,20 +324,34 @@ def main():
     silent = WORK / "video-silent.mp4"
     run(FF, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", silent)
 
-    # audio: every line placed at its absolute time
     ains, af, labels = [], [], []
     for s in EDIT:
-        for (at, f, max_s) in s["audio"]:
+        for (at, f, mx) in s["audio"]:
             i = len(labels); ains += ["-i", f]
-            trim = f"atrim=0:{max_s},afade=t=out:st={max_s - 0.6}:d=0.6," if max_s else ""
+            trim = f"atrim=0:{mx},afade=t=out:st={mx - 0.5}:d=0.5," if mx else ""
             ms = int(at * 1000)
             af.append(f"[{i + 1}:a]{trim}aresample=48000,adelay={ms}|{ms}[a{i}]")
             labels.append(f"[a{i}]")
     af.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0,apad,atrim=0:{total:.3f},loudnorm=I=-16:TP=-1.5[aout]")
     run(FF, "-y", "-loglevel", "error", "-i", silent, *ains, "-filter_complex", ";".join(af),
-        "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", "-shortest", OUT)
+        "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
+        "-movflags", "+faststart", "-shortest", OUT)
     print(f"wrote {OUT.relative_to(ROOT)}  {duration(OUT):.1f} s")
-    write_script(total)
+    write_srt(); write_script(total)
+
+def ts(x):
+    h, r = divmod(x, 3600); m, s = divmod(r, 60)
+    return f"{int(h):02d}:{int(m):02d}:{int(s):02d},{int(round((s - int(s)) * 1000)):03d}"
+
+def write_srt():
+    rows, n = [], 0
+    for s in EDIT:
+        for a, b, text, small in s["caps"]:
+            n += 1
+            plain = re.sub(r"<[^>]+>", "", text).replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+            rows.append(f"{n}\n{ts(s['t0'] + a)} --> {ts(s['t0'] + b)}\n{plain}" + (f"\n{small}" if small else "") + "\n")
+    (CLIPS / "dhoop-demo.srt").write_text("\n".join(rows), encoding="utf-8")
+    (ROOT / "docs/demo-subtitles.srt").write_text("\n".join(rows), encoding="utf-8")
 
 def mmss(x):
     return f"{int(x // 60)}:{int(x % 60):02d}"
@@ -301,40 +359,42 @@ def mmss(x):
 def write_script(total):
     rows = []
     for s in EDIT:
-        narr = " ".join(f"*({mmss(s['t0'] + o)})* {txt.replace('A M', 'AM').replace('B P', 'BP')}" for o, txt in s.get("say", []))
+        narr = " ".join(f"*({mmss(s['t0'] + o)})* {shown(x)}" for o, x in s["say"])
         for off, _, _, hi, en in s.get("hi", []):
-            narr += f" *({mmss(s['t0'] + off)}, Polly Hindi from the app)* {hi} ({en})"
-        action = s.get("badge", "") or {"card": "Title card", "site": "Live site, headless 1080p", "phone": "Telegram clip (tester profile, demo timers)", "console": "AWS console clips"}[s["kind"]]
+            narr += f" *({mmss(s['t0'] + off)}, Dhoop's own Polly voice)* {hi} ({en})"
+        chips = "; ".join(c for _, _, c in s.get("chips", []))
+        action = {"scene": "Animated scene (tools/film/scenes.html)", "site": "Live site, headless 1080p", "phone": "Telegram Desktop, tester profile",
+                  "console": "AWS console recordings"}[s["kind"]] + (f". On screen: {chips}" if chips else "")
         rows.append(f"| {mmss(s['t0'])}–{mmss(s['t0'] + s['dur'])} | {s['screen']} | {action} | {narr} | {s['criterion']} |")
-    doc = f"""# Demo script: Dhoop ({mmss(total)}, draft 1)
+    doc = f"""# Demo script: Dhoop ({mmss(total)})
 
-Generated by `tools/film/cut.py` from the same edit list that builds the video, so the two cannot drift.
-Rules (CLAUDE.md §10): problem by 0:12, AWS by 0:30, product by 0:50, proof in one take, 15–25 s of consoles, captions burned in, nothing sped up, under 3:00.
+Generated by `tools/film/cut.py` from the same edit list that builds the video and `docs/demo-subtitles.srt`, so they cannot drift apart.
+Rules (CLAUDE.md §10): problem by 0:12, AWS by 0:30, product by 0:50, 15–25 s of consoles, captions burned in, nothing sped up, under 3:00.
 
-**Voice:** this draft uses Amazon Polly (Kajal, en-IN neural): an AI voice, disclosed on the closing card and in the README. The final cut should be re-recorded in a team member's own voice over the same timings.
+**Numbers in this cut** come from the recordings themselves: Papa's real photo read as {RD['systolic']}/{RD['diastolic']} · {RD['pulse']} by `{RD.get('model_id')}`; the Open-Meteo forecast for Patna on {DATE}: {USUAL:.1f} °C at 6:00, {WALK_T:.1f} °C at {WALK_H}:00 (+{GAIN} °C); {UNIT_TESTS} unit tests.
+**Voice:** Amazon Polly Kajal (en-IN, neural) narrates, an AI voice disclosed on the closing frame. The Hindi answers are Dhoop's own Polly output. A team member's own voice can replace the narration using the same lines and timings.
+**Cuts:** no footage is sped up. Where waiting time is cut, a chip on screen says how much and why.
 
 | Time | Screen | Action | Narration | Criterion it scores |
 |---|---|---|---|---|
 """ + "\n".join(rows) + """
 
-## What's real in each shot
+## What is real in each shot
 
-- **Papa's photo (0:00, 0:30):** a real reading on his own machine, 147/106/92, cropped to the screen; he agreed to appear. Read live by Amazon Bedrock (`amazon.nova-lite-v1:0`) on the public site during recording.
-- **Forecast numbers (0:00, tally):** today's Open-Meteo hourly forecast for Patna (17 Dec): 10.4 °C at 6 AM, 13.9 °C at 8 AM. The 6 AM time is simulated by the demo clock; the reading was taken in the evening.
-- **Proof moment:** a real AWS Step Functions execution started by the public site, filmed in one unbroken take. The rest wait is 20 s instead of 15 min (labelled on screen and on the site).
-- **Telegram clips:** recorded on our tester profile with demo timers (labelled on screen). No personal chats are visible.
-- **Consoles:** real AWS console recordings in ap-southeast-2 with the account ID cropped out.
+- **Hook and Telegram:** Papa's real reading on his own Omron, shown with his consent (cropped to the machine). On Telegram the photo is pasted into the bot chat on our tester profile and read live by Amazon Bedrock. The walk prompt that follows arrives in seconds because the tester profile uses demo timers, which the messages label.
+- **Website:** the public site, recorded headless at 1080p. The clock is set to 6:00 AM; the forecast is the day's real one. The cursor is drawn so viewers can follow it.
+- **Family loop:** a real AWS Step Functions run started from the site. Its rest is 20 s instead of 15 min, and 10 s of that wait is cut and labelled. The son's phone is a mock-up showing the real alert text.
+- **Consoles:** real recordings of the AWS console in ap-southeast-2, with the account ID cropped out.
+- **Tally:** the temperature gain is a forecast for one morning, not a health outcome. Real family mornings start 18 Dec.
 
-## Still to do before the final cut
+## Still open
 
-- [ ] Re-voice in a team member's own voice (same lines, same timings).
-- [ ] Replace or add to the tally with **real mornings** (Fri 18 – Sun 20 Dec): `[ADD METRIC]` warmer-walk average, number of mornings.
-- [ ] Optional: re-film the DynamoDB / CloudWatch console shots on a Bedrock photo reading (the current ones show a typed reading).
-- [ ] Optional: a short clip of Papa or Dadaji using it, with consent on camera.
-- [ ] Upload unlisted to YouTube, check signed out, put the live URL and repo in the description.
+- Re-record the narration in a team member's own voice (optional; same lines and timings).
+- After the pilot, add real-morning numbers to the tally (`[ADD METRIC]` until then).
+- Upload unlisted to YouTube, check signed out, and put the live URL and repo in the description.
 """
     (ROOT / "docs/demo-script.md").write_text(doc, encoding="utf-8")
-    print("wrote docs/demo-script.md")
+    print("wrote docs/demo-script.md, docs/demo-subtitles.srt")
 
 if __name__ == "__main__":
     main()

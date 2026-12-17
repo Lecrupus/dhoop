@@ -1,0 +1,204 @@
+1
+00:00:00,300 --> 00:00:02,267
+Six in the morning in Patna.
+
+2
+00:00:02,267 --> 00:00:06,120
+10.0 °C outside, and it's time for the morning walk.
+
+3
+00:00:06,040 --> 00:00:11,900
+Papa's blood pressure monitor reads 147/106. Should he go?
+
+4
+00:00:12,400 --> 00:00:13,033
+Meet Dhoop:
+
+5
+00:00:13,033 --> 00:00:15,506
+a Hindi-first morning companion for elders,
+
+6
+00:00:15,506 --> 00:00:17,950
+and the families who look out for them.
+
+7
+00:00:18,450 --> 00:00:20,236
+Papa does just one thing.
+
+8
+00:00:20,236 --> 00:00:24,580
+He takes a photo of the machine, and sends it on Telegram.
+
+9
+00:00:25,050 --> 00:00:30,971
+Amazon Bedrock reads the numbers, and the answer comes back in Hindi. Wait for the sun:
+
+10
+00:00:30,971 --> 00:00:32,260
+walk after 8:00.
+
+11
+00:00:32,650 --> 00:00:38,850
+आपका BP ऊपर का 147, नीचे का 106 है। यह ज़्यादा है। धूप आने दीजिए।
+Your BP is 147 over 106. That's high. Let the sun come up.
+
+12
+00:00:39,350 --> 00:00:42,930
+The same check works on our website, with no login.
+
+13
+00:00:42,850 --> 00:00:45,682
+The numbers land in three boxes he can correct,
+
+14
+00:00:45,682 --> 00:00:47,870
+and the answer gets its postmark.
+
+15
+00:00:48,450 --> 00:00:50,676
+The morning strip shows why:
+
+16
+00:00:50,676 --> 00:00:53,500
+10.0 °C at 6:00, 12.7 after 8:00.
+
+17
+00:00:53,420 --> 00:00:56,640
+Warmer is not a medical all-clear, so it still says:
+
+18
+00:00:56,640 --> 00:00:59,050
+go only if you feel completely fine.
+
+19
+00:00:59,350 --> 00:01:03,390
+When the numbers are dangerous, Papa isn't left alone with them.
+
+20
+00:01:03,310 --> 00:01:09,890
+186/104: no walk. Step Functions starts a real run, and waits.
+
+21
+00:01:09,810 --> 00:01:13,830
+In real life he rests 15 minutes; here, 20 seconds.
+
+22
+00:01:13,830 --> 00:01:16,710
+Then it asks him to measure again.
+
+23
+00:01:16,630 --> 00:01:23,489
+Still 184. So his son is alerted, again and again, up to four times, until someone taps:
+
+24
+00:01:23,489 --> 00:01:24,390
+I called.
+
+25
+00:01:24,310 --> 00:01:27,559
+That tap only means someone says they called.
+
+26
+00:01:27,559 --> 00:01:32,350
+If nobody answers, Papa is told to call someone himself, or 112.
+
+27
+00:01:32,650 --> 00:01:37,050
+The photo goes to Amazon Bedrock, with Rekognition as a backup.
+
+28
+00:01:36,970 --> 00:01:40,413
+Lambda checks fixed rules against the Open-Meteo forecast,
+
+29
+00:01:40,413 --> 00:01:42,810
+and Polly speaks the answer in Hindi.
+
+30
+00:01:42,730 --> 00:01:46,823
+Step Functions runs the follow-ups, EventBridge the morning reminder,
+
+31
+00:01:46,823 --> 00:01:48,980
+and DynamoDB keeps every reading.
+
+32
+00:01:48,900 --> 00:01:51,283
+AI reads. Rules decide.
+
+33
+00:01:51,283 --> 00:01:53,970
+People stay in the loop.
+
+34
+00:01:54,570 --> 00:01:58,920
+A fourth-year medical student reviewed our thresholds on a recorded call.
+
+35
+00:01:58,840 --> 00:02:00,833
+Dizziness alone now means:
+
+36
+00:02:00,833 --> 00:02:03,057
+sit down and tell the family.
+
+37
+00:02:03,057 --> 00:02:05,020
+A cold sweat means 112.
+
+38
+00:02:04,940 --> 00:02:07,681
+A resting pulse over 100 means wait.
+
+39
+00:02:07,681 --> 00:02:10,850
+And when Papa replies, the alerts stop.
+
+40
+00:02:11,450 --> 00:02:12,947
+And it really runs.
+
+41
+00:02:12,947 --> 00:02:18,270
+Here is a Step Functions run, state by state, in the AWS console.
+
+42
+00:02:18,190 --> 00:02:22,280
+Every decision is logged in CloudWatch, with the rule that made it.
+
+43
+00:02:22,200 --> 00:02:26,700
+And every reading is stored in DynamoDB, with the model that read it.
+
+44
+00:02:27,650 --> 00:02:33,920
+So far: two real BP photos, both read exactly, and 131 automated tests.
+
+45
+00:02:33,840 --> 00:02:37,752
+On this morning's forecast, the walk is 2.7 °C warmer:
+
+46
+00:02:37,752 --> 00:02:40,070
+a forecast, not a health result.
+
+47
+00:02:40,070 --> 00:02:42,660
+Real family mornings start today.
+
+48
+00:02:43,360 --> 00:02:46,531
+Dhoop brings a little sunlight into an everyday morning,
+
+49
+00:02:46,531 --> 00:02:48,260
+and keeps the family close.
+
+50
+00:02:48,180 --> 00:02:50,298
+Let the sun come up first.
+
+51
+00:02:50,298 --> 00:02:52,290
+From team DweepLakhsa.

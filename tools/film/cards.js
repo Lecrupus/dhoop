@@ -3,7 +3,8 @@
 const { chromium } = require("playwright");
 const fs = require("fs");
 
-const CSS = `
+const CSS = `@import url('https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Mukta:wght@400;500;700;800&display=swap');
+
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1920px;height:1080px;font-family:"Segoe UI","Nirmala UI",system-ui,sans-serif;color:#1d2230}
 .hi,[lang=hi]{font-family:"Nirmala UI","Segoe UI",sans-serif}
@@ -30,6 +31,20 @@ td.s{font-weight:700;white-space:nowrap}
 .gain{font-size:64px;font-weight:800;color:#2f7d32;margin-top:34px}
 .facts{font-size:31px;line-height:1.55;margin-top:30px;color:#2d3340}
 .url{font-size:34px;margin-top:22px;font-weight:600}
+
+.stage{position:absolute;inset:0;background:#c9d9e8}
+.label{position:absolute;left:1100px;top:60px;right:60px;font:700 28px/1.3 "Mukta",sans-serif;color:#364b70;letter-spacing:.02em}
+.calls{position:absolute;left:1100px;right:60px;top:140px;list-style:none;margin:0;padding:0;counter-reset:c}
+.calls li{counter-increment:c;position:relative;padding:18px 22px 18px 86px;margin-bottom:16px;border:3px solid #8ea6c2;border-radius:6px;background:#dce7f1;color:#364b70}
+.calls li::before{content:counter(c);position:absolute;left:22px;top:18px;width:46px;height:46px;border-radius:50%;border:3px solid #8ea6c2;display:grid;place-items:center;font:800 24px "Mukta",sans-serif}
+.calls li b{display:block;font:700 31px/1.25 "Mukta",sans-serif;color:#18294d}
+.calls li span{display:block;font:700 30px/1.3 "Kalam","Nirmala UI",cursive;margin-top:4px}
+.calls li.now{border-color:#18294d;background:#fdfcf8}
+.calls li.now::before{background:#e47c1c;border-color:#e47c1c;color:#18294d}
+.chip{position:absolute;padding:10px 20px;border-radius:6px;background:#4a3b72;color:#fff;font:700 26px/1.2 "Mukta",sans-serif;box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
+.cap{position:absolute;padding:16px 30px;border-radius:12px;background:rgba(17,20,31,.88);color:#fff;font:500 38px/1.3 "Mukta","Nirmala UI",sans-serif;text-align:center}
+.cap small{display:block;font-size:28px;color:#f2c58a;margin-top:6px;font-weight:400}
+.cap [lang=hi]{font-family:"Nirmala UI","Mukta",sans-serif}
 `;
 
 (async () => {
@@ -38,7 +53,7 @@ td.s{font-weight:700;white-space:nowrap}
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   for (const c of spec) {
     await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body${c.transparent ? ' style="background:transparent"' : ""}>${c.html}</body></html>`);
-    await page.evaluate(() => document.fonts.ready);
+    await page.waitForLoadState('networkidle').catch(() => {}); await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: c.out, omitBackground: !!c.transparent });
   }
   await browser.close();

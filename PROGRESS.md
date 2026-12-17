@@ -119,3 +119,11 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
   - Clinical open items listed for a physician.
 - Tests: 129 unit; Playwright 10/10 live at 360 and 1280.
 - Reset our own network's daily demo counter again (55/40 used by testing).
+
+## 01:30 IST Fri 18 Dec: demo video v3 (2:54), from the user's video brief
+- New Telegram take: Papa's real photo pasted into the bot on the tester profile, read live by Bedrock (147/106 · 92), Hindi card + voice note. Recorded with a new left-crop so the chat list is never captured. The previous Telegram reading clip used typed numbers, so it is no longer shown as a photo.
+- New website takes on the redesigned site at 1080p, with a drawn cursor. Today's real forecast: 10.0 °C at 6:00, 12.7 °C after 8:00 (+2.7 °C); every number in the video comes from these recordings.
+- Animated scenes (`tools/film/scenes.html`, recorded by `scene-rec.js`): hook with count-ups, sunrise intro, architecture flow drawn in sync with the narration, five feedback → risk → change cards, tally, close with QR.
+- Honesty: waits that were cut are labelled on screen (7 s Telegram upload, 10 s site scroll, 10 s of the 20 s demo rest); nothing sped up; "tap ≠ call happened" said out loud; the no-answer outcome named; the gain called a forecast, not a health result.
+- Captions sit in a band or beside the phone, never over the interface; `docs/demo-subtitles.srt` written. Loudness −16 LUFS.
+- Safety bug found while recording: at night the bot could say "walk now". Fixed with a 5 AM earliest-walk bound, tested and deployed (36cdfaf).
