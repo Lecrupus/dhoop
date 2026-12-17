@@ -379,3 +379,10 @@ def test_did_you_wait_is_asked_only_when_the_walk_was_moved_later(deps, monkeypa
     flow.handle({"action": "ask", "kind": "walk", "token": "t2", "input": deps.clients["sfn"].started[-1]}, deps)
     bot.handle_update(tap(ELDER, "back"), deps)
     assert "धूप निकलने के बाद" not in deps.tg.last(ELDER)
+
+
+def test_typed_hinglish_symptom_gets_the_same_confirm_flow(deps):
+    onboard(deps)
+    assert bot.handle_update(msg(ELDER, "mujhe chakkar aa rhe hai"), deps) == "heard:dizzy"
+    assert "आपने लिखा" in deps.tg.last(ELDER)
+    assert deps.clients["sfn"].started[-1]["follow_up"] == "confirm_symptom"

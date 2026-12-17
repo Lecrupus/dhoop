@@ -162,10 +162,15 @@ Resources:
       Description: EventBridge Scheduler target - "BP check kar lijiye" 15 min before the walk
       Handler: dhoop.handlers.nudge
       LoggingConfig: {LogGroup: !Ref NudgeLogs, LogFormat: Text}
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref FollowUp      # the missed check-in guard starts a follow-up
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref Table}
         - Statement:
             - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
+            - {Sid: StartMissedCheckin, Effect: Allow, Action: [states:StartExecution], Resource: !Ref FollowUp}
+            - {Sid: ReleaseOpenQuestions, Effect: Allow, Action: [states:SendTaskSuccess], Resource: "*"}
             - Sid: Secrets
               Effect: Allow
               Action: [ssm:GetParameter]

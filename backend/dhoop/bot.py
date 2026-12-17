@@ -139,6 +139,10 @@ def handle_update(update: dict, deps: Deps) -> str:
         return _check(chat_id, key, prof, deps, typed=typed)
     if msg.get("voice"):
         return _hear(chat_id, key, msg["voice"]["file_id"], deps)
+    if text:
+        from . import symptoms
+        if symptoms.find_symptoms(text):        # typed "mujhe chakkar aa rahe hai"
+            return _symptom_check(chat_id, key, text[:200], deps, said="आपने लिखा")
     deps.tg.send(chat_id, HELP_HI)
     return "help"
 
@@ -225,7 +229,7 @@ def _delete(chat_id, deps: Deps) -> str:
 # -- family ---------------------------------------------------------------------
 
 def _family_start(chat_id, code: str, deps: Deps) -> str:
-    deps.tg.send(chat_id, "🙏 नमस्ते! आपके परिवार के एक सदस्य ने आपको *धूप* से जोड़ने का लिंक भेजा है।\n\n"
+    deps.tg.send(chat_id, "🙏 नमस्ते! आपके परिवार के एक सदस्य ने आपको धूप से जोड़ने का लिंक भेजा है।\n\n"
                           "उनका BP बहुत ज़्यादा या बहुत कम होने पर, या कोई ख़तरे वाली तकलीफ़ होने पर, आपको यहाँ "
                           "संदेश आएगा, और तब तक आता रहेगा जब तक आप \"मैंने कॉल कर लिया\" नहीं दबाते।\n\n"
                           "हम आपका सिर्फ़ Telegram चैट रखेंगे, नाम या नंबर नहीं। वे आपके क्या लगते हैं?",
@@ -367,6 +371,7 @@ def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str
 def _start_followup(key, dec: dict, rd: dict, now: datetime, deps: Deps, prof: Optional[dict] = None, **extra):
     sfn = deps.clients.get("sfn")
     if sfn is None or not deps.cfg.get("state_machine_arn"):
+        pipeline.log("followup_not_started", error="no state machine configured", follow_up=dec.get("follow_up"))
         return
     payload = followup_payload(key, dec, rd, now, channel="telegram", prof=prof, **extra)
     sfn.start_execution(stateMachineArn=deps.cfg["state_machine_arn"],
@@ -451,16 +456,24 @@ def _hear(chat_id, key, file_id: str, deps: Deps) -> str:
         deps.tg.send(chat_id, "आवाज़ साफ़ नहीं सुन पाई। कोई तकलीफ़ हो तो नीचे दबाइए।",
                      buttons=[[("😣 कोई तकलीफ़ है", "sym")]])
         return "heard:nothing"
+    return _symptom_check(chat_id, key, text, deps, said="मैंने सुना")
+
+
+def _symptom_check(chat_id, key, text: str, deps: Deps, said: str) -> str:
+    """Voice note (transcribed) or typed words -> possible warning signs -> he confirms by button;
+    silence for 2 min alerts family."""
+    from . import symptoms
     found = symptoms.find_symptoms(text)
     if not found:
-        deps.tg.send(chat_id, f"मैंने सुना: “{text}”\n\nकोई ख़तरे वाली तकलीफ़ नहीं सुनाई दी। तकलीफ़ हो तो नीचे दबाइए।",
+        deps.tg.send(chat_id, f"{said}: “{text}”\n\nकोई ख़तरे वाली तकलीफ़ नहीं सुनाई दी। तकलीफ़ हो तो नीचे दबाइए।",
                      buttons=[[("😣 कोई तकलीफ़ है", "sym")]])
         return "heard:none"
     rows = [[(f"हाँ: {d.SYMPTOMS[c]}", f"s_{c}")] for c in found]
     rows.append([("❌ नहीं, ऐसा कुछ नहीं", "s_none")])
-    deps.tg.send(chat_id, f"मैंने सुना: “{text}”\n\nक्या आपको यह तकलीफ़ है? दबाइए। "
-                          "2 मिनट में जवाब नहीं आया तो मैं आपके परिवार को बता दूँगी।", buttons=rows)
     prof = deps.store.get_profile(key) or {}
+    demo = "\n\n🎬 डेमो टाइमर: समय छोटा किया गया है (असली में मिनट)।" if prof.get("demo_speed") else ""
+    deps.tg.send(chat_id, f"{said}: “{text}”\n\nक्या आपको यह तकलीफ़ है? दबाइए। "
+                          "2 मिनट में जवाब नहीं आया तो मैं आपके परिवार को बता दूँगी।" + demo, buttons=rows)
     _release_pending(key, deps, "new_voice_note")
     _start_followup(key, {"follow_up": "confirm_symptom", "level": "emergency"}, {"systolic": "?", "diastolic": "?"},
                     pipeline.now_ist(), deps, prof=prof, heard=text[:120])

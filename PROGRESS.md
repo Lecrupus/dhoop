@@ -4,6 +4,12 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**12:00**: All 8 feature clips recorded (A1–A8, `clips/`, not in git). Family alerts for filming now go to the user's own account (teammate unlinked from the test profile; the last running test alert was stopped).
+- **Bug found while filming, fixed:** the daily missed-check-in guard (NudgeFn) had no `STATE_MACHINE_ARN` and no `states:StartExecution`, so in production it would have silently done nothing every morning. Fixed in the template; added `tests/unit/test_template.py` so every function that starts follow-ups is checked; `_start_followup` now logs `followup_not_started` instead of failing silently.
+- New: typed Hinglish symptoms ("mujhe chakkar aa rhe hai") get the same confirm-or-family flow as voice notes.
+- Small fixes: demo label on the symptom question; literal asterisks in the family welcome. Recorder now picks Telegram's main window, not a notification popup. 96 tests.
+- A8 is typed, not spoken (at the user's request). A7 is 4 min long because it ran during the fix: trim it to the last ~25 s.
+
 **11:39**: Hourly Bedrock check: still "Operation not allowed".
 
 **11:40**: Filming feature clips from Telegram Desktop (window recorder `tools/film/rec.ps1`, clips kept out of git). Recorded: A1 onboarding, A2 morning reminder (triggered by hand at 11:28; normally 05:45), A3 reading → walk → "लौट आया", A6 walk silence → "क्या आप ठीक हैं?" → family alerted (demo timers, labelled). Fixed two wording bugs seen on camera: a 🟡 card said "wait for the sun" and "walk now" together when it was already warm; "did you wait for the sun?" was asked after walks that weren't moved. 94 tests.
