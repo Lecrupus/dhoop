@@ -4,6 +4,8 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**09:32**: Hourly Bedrock check: still "Operation not allowed" (amazon.nova-lite-v1:0, ap-southeast-2). The Rekognition fallback keeps the photo path working.
+
 **08:55**: Added voice notes: Telegram voice → S3 → Transcribe hi-IN → symptom phrases → confirm buttons → R1 emergency only on his tap. Verified live: a Polly-made test clip "आज सुबह से मेरे सीने में दर्द है" transcribed word for word in 6 s. 76 unit tests pass. Bedrock still blocked; hourly re-check is scheduled.
 
 **08:45**: Whole loop deployed and verified live on AWS, except Bedrock (still "Operation not allowed" at 08:43) and the Telegram token (waiting for the user).
