@@ -67,6 +67,15 @@ def handle_update(update: dict, deps: Deps) -> str:
 
     key = deps.key(chat_id)
     prof = deps.store.get_profile(key)
+    if text == "/test" and prof:
+        if not prof.get("tester"):
+            prof["tester"] = True
+            deps.store.put_profile(key, prof)
+            if prof.get("step") == "done":   # move him out of the real count
+                deps.store.bump({"elders_onboarded": -1})
+                deps.store.bump({"elders_onboarded": 1}, sk="TEST")
+        deps.tg.send(chat_id, "🧪 टेस्ट मोड चालू: आपकी रीडिंग असली बुज़ुर्गों की गिनती में नहीं जुड़ेंगी।")
+        return "tester_on"
     if text == "/family":
         if prof and prof.get("step") == "done":
             return _send_family_link(chat_id, key, deps)
@@ -143,7 +152,7 @@ def _finish_onboarding(chat_id, key, prof, deps: Deps) -> str:
     nudge_h, nudge_m = divmod(h * 60 + m - 15, 60)
     deps.tg.send(chat_id, f"✅ तैयार! रोज़ सुबह {nudge_h}:{nudge_m:02d} बजे मैं याद दिलाऊँगी।\n\n"
                           "BP नापिए और मशीन की स्क्रीन की फ़ोटो यहाँ भेजिए। अभी आज़माना हो तो अभी भेजिए।")
-    deps.store.bump({"elders_onboarded": 1})
+    _bump(deps, prof, {"elders_onboarded": 1})
     return _send_family_link(chat_id, key, deps)
 
 
@@ -259,7 +268,7 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
 def _record(key, prof, now: datetime, res: dict, deps: Deps):
     dec, rd = res["decision"], res["reading"]
     iso = now.isoformat(timespec="seconds")
-    usual = None
+    usual, uh = None, None
     if prof.get("walk_time"):
         uh = int(prof["walk_time"][:2])
         usual = next((f["temp_c"] for f in res["forecast"] if f["hour"] == uh), None)
@@ -270,7 +279,11 @@ def _record(key, prof, now: datetime, res: dict, deps: Deps):
         "walk_after_hour": dec["walk_after_hour"], "temp_at_walk_c": dec["temp_at_walk_c"],
         "temp_at_usual_c": usual})
     counters = {"readings": 1, f"level_{dec['level']}": 1, f"read_{rd['path']}": 1}
-    if dec["level"] == d.YELLOW and dec["temp_at_walk_c"] is not None and usual is not None:
+    # "Warmer walk" counts only for a real pre-walk check: taken by his usual hour (+1),
+    # and the walk was actually moved later. A 10 AM reading proves nothing about 6 AM.
+    moved = dec["walk_after_hour"] is not None and dec["walk_after_hour"] > now.hour
+    pre_walk = uh is not None and now.hour <= uh + 1
+    if dec["level"] == d.YELLOW and moved and pre_walk and dec["temp_at_walk_c"] is not None and usual is not None:
         counters["warmer_walks_n"] = 1
         counters["warmer_walks_sum_c"] = round(dec["temp_at_walk_c"] - usual, 1)
     try:   # one "morning" per person per day
@@ -279,7 +292,12 @@ def _record(key, prof, now: datetime, res: dict, deps: Deps):
         counters["mornings"] = 1
     except Exception:
         pass
-    deps.store.bump(counters)
+    _bump(deps, prof, counters)
+
+
+def _bump(deps: Deps, prof: Optional[dict], counters: dict):
+    """Real elders count in STATS/REAL; team testers (/test) count separately in STATS/TEST."""
+    deps.store.bump(counters, sk="TEST" if (prof or {}).get("tester") else "REAL")
 
 
 def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str,
@@ -329,7 +347,7 @@ def _emergency(chat_id, key, prof, code: str, last: Optional[dict], deps: Deps) 
         except Exception:
             pass
     pipeline.log("decision", channel="telegram", level=dec["level"], rule=dec["rule"], symptom=code)
-    deps.store.bump({"level_emergency": 1})
+    _bump(deps, prof, {"level_emergency": 1})
     rd = {"systolic": last["systolic"], "diastolic": last["diastolic"]} if last else {"systolic": "?", "diastolic": "?"}
     _start_followup(key, dec, rd, pipeline.now_ist(), deps)
     return "decision:emergency"
@@ -421,7 +439,7 @@ def _on_button(cb: dict, deps: Deps) -> str:
         deps.tg.send(chat_id, "ठीक है। मशीन पर जो नंबर हैं, लिखकर भेजिए, जैसे: 140 90 72")
         return "fix_asked"
     if data in ("waited_yes", "waited_no"):
-        deps.store.bump({data: 1})
+        _bump(deps, prof, {data: 1})
         deps.tg.send(chat_id, "🙏 धन्यवाद, दर्ज कर लिया।" if data == "waited_yes"
                      else "ठीक है। कल धूप का इंतज़ार करके देखिए। 🙏")
         return data

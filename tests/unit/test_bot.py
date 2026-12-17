@@ -257,3 +257,19 @@ def test_voice_note_without_symptoms_offers_the_button(deps):
     _voice_deps(deps, "आज ठंड बहुत है")
     assert bot.handle_update(msg(ELDER, voice={"file_id": "v2"}), deps) == "heard:none"
     assert "मैंने सुना" in deps.tg.last(ELDER)
+
+
+def test_testers_are_counted_apart_from_real_elders(deps):
+    onboard(deps)
+    assert deps.store.stats()["elders_onboarded"] == 1
+    assert bot.handle_update(msg(ELDER, "/test"), deps) == "tester_on"
+    bot.handle_update(photo(ELDER, 132, 84, 74), deps)
+    real = deps.store.stats()
+    assert real.get("elders_onboarded") == 0 and "readings" not in real
+
+
+def test_late_morning_reading_does_not_claim_a_warmer_walk(deps, monkeypatch):
+    onboard(deps)                                   # usual walk 06:00
+    monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 18, 8, 0))
+    bot.handle_update(photo(ELDER, 164, 96, 78), deps)   # grade 2 at 8 AM -> walk at 9
+    assert "warmer_walks_n" not in deps.store.stats()

@@ -4,6 +4,10 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**10:40**: **First real end-to-end run on a phone (team member's test, not an elder).** From the CloudWatch logs and Step Functions history: /start → consent → location → walk time → usual BP → family link (10:31–10:32); typed 164/96/78 → 🟡 R4, Hindi card + voice (10:34); symptom button → 🚨 → Step Functions `Route → AlertFamily → FamilyResponded → Done`: the linked family account got the alert and tapped "Maine call kar liya" (10:35). The morning-nudge schedule was created: `cron(45 5 * * ? *)`, Asia/Kolkata.
+- Fix: **testers are counted apart from real elders.** `/test` marks a profile as a tester, and its counts go to `STATS/TEST`. The team's test profile was marked, and its counts moved out of the real tally, so the judge page shows only real elders.
+- Fix: **"warmer walk" counts only for a real pre-walk check** (taken by his usual hour + 1, with the walk actually moved later). A 10 AM reading had been compared with the 6 AM forecast (+8 °C), which overstated the metric. 78 tests pass.
+
 **10:32**: Hourly Bedrock check: still "Operation not allowed".
 
 **Telegram live**: the user created @DhoopSubahBot and stored the token in SSM with `scripts/telegram-setup.ps1` (the token never entered chat or git). Webhook set with a secret header (requests without it get 403), commands registered, stack redeployed with the bot username for family links. getWebhookInfo: no errors, 0 pending. Next: the user sends /start to test the full flow on a real phone.
