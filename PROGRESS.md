@@ -91,3 +91,12 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - **Blocker: Bedrock Converse returns "Operation not allowed"** (new-account verification). Re-tested at 08:02 on apac.amazon.nova-lite-v1:0, au.anthropic.claude-haiku-4-5, global.amazon.nova-2-lite: still blocked. Retrying hourly. If still blocked at 12:00, the user contacts AWS (aws-verification@amazon.com or a free Account-and-billing Support case).
 - **Decision:** the reader is built with a second AWS AI path (Rekognition DetectText) so the loop works end to end even while Bedrock is blocked. Bedrock stays the primary reader; the fallback is labelled in the app and logs.
 - Next: decision engine + unit tests (offline), Bedrock reader, Polly voice, Telegram handlers, SAM template, first deploy.
+
+## 19:58 IST: demo video, draft 1 (2:57)
+- Website shots re-recorded in a clean headless Chromium at 1080p (`tools/film/site-shots.js`). The desktop recorder had grabbed the wrong windows (including a Telegram chat list); those takes were deleted unwatched.
+- W1: Papa's real photo (he agreed to be on camera) on the live site → Bedrock `amazon.nova-lite-v1:0` read 147/106/92 → wait for the sun, walk moves 6 AM 10.4 °C → 8 AM 13.9 °C (+3.5 °C, today's Patna forecast).
+- W2: proof moment in one take: 186/104 → real Step Functions run → re-check 184/102 → son's alert → "I called" → done (7 states).
+- Added the expert-review segment (quotes word for word from the 17 Dec call → the rule each changed), at the user's request. Dropped the old dizzy clip: it shows the pre-review 2-minute confirm.
+- `tools/film/cut.py` builds the cut, the burned-in captions and `docs/demo-script.md` from one edit list. Narration: Polly Kajal en-IN (AI voice, disclosed on the closing card and in the README).
+- Reset our own network's `/api/try` daily counter once (41/40 used by testing); the cap itself is unchanged.
+- Next: re-voice in a team member's voice; real-mornings numbers on the tally (Sun); optional fresh Telegram take of the new dizzy flow.

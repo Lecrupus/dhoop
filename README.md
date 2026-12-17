@@ -78,7 +78,7 @@ Architecture, decisions and rejected alternatives: [ARCHITECTURE.md](ARCHITECTUR
 126 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
 
 ## Built with
-**AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team; skills: hackathon-playbook, impeccable [ADD others used]. The Hindi voice in the product is Amazon Polly. [ADD: AI voice in the video, if any.]
+**AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team; skills: hackathon-playbook, impeccable [ADD others used]. The Hindi voice in the product is Amazon Polly. **Video draft:** the narration is an AI voice (Amazon Polly, Kajal en-IN), disclosed on the closing card; the cut is built by `tools/film/cut.py` (script: `docs/demo-script.md`).
 **Third-party:** see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Team
