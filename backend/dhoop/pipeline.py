@@ -61,7 +61,10 @@ def run_check(*, image: Optional[bytes] = None, typed: Optional[tuple] = None,
         trail.append({"service": "Open-Meteo (not AWS)", "verb": "hourly temperature",
                       "latency_ms": int((time.time() - t0) * 1000), "ok": forecast is not None})
 
-    # 3. Decide: pure code.
+    # 3. Decide: pure code. The machine's own irregular-heartbeat icon counts like a reported
+    # symptom: sit down, no walk, family told (medical review, 17 Dec).
+    if read.irregular_beat:
+        symptoms = tuple(symptoms) + ("irregular_beat",)
     try:
         dec = d.decide(d.Reading(read.systolic, read.diastolic, read.pulse), now, forecast,
                        symptoms=symptoms, own_normal_systolic=own_normal, is_recheck=is_recheck)
@@ -85,6 +88,7 @@ def run_check(*, image: Optional[bytes] = None, typed: Optional[tuple] = None,
         model_id=read.model_id, confidence=read.confidence, systolic=read.systolic,
         diastolic=read.diastolic, pulse=read.pulse, temp_now_c=dec.temp_now_c,
         walk_after_hour=dec.walk_after_hour, temp_at_walk_c=dec.temp_at_walk_c,
-        follow_up=dec.follow_up, read_latency_ms=read.latency_ms)
+        follow_up=dec.follow_up, read_latency_ms=read.latency_ms, irregular_beat=read.irregular_beat)
     return {"ok": True, "reading": read.to_dict(), "decision": dec.to_dict(), "audio": audio,
+            "symptoms": [s for s in symptoms if s in d.SYMPTOMS],
             "trail": trail, "forecast": [{"hour": h.hour, "temp_c": h.temp_c} for h in (forecast or [])]}

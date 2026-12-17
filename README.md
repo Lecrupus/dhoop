@@ -18,7 +18,7 @@
 | Idea & impact | A 60-plus man in Bihar at 5:50 AM in a cold wave; cited winter-BP and cold-mortality figures; real elders' mornings, Fri–Sun (live tiles on the page) |
 | Built on AWS | Bedrock reads, Polly speaks, Step Functions escalates, EventBridge wakes, DynamoDB remembers, CloudWatch records; consoles at video 2:00–2:25 |
 | Design & usability | Zero-login demo, phone-first, Hindi voice and toggle, morning strip as the signature visual |
-| Execution | 117 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
+| Execution | 126 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
 | Demo video | [ADD LINK] |
 
 ## The problem
@@ -52,7 +52,7 @@ Each of these is a Step Functions `waitForTaskToken` state whose **timeout** is 
 | Service | Its job in the story | In the video | In the code |
 |---|---|---|---|
 | Amazon Bedrock (Nova Lite → Nova Pro) | reads the BP machine | [ADD time] | `backend/dhoop/reader.py` |
-| Amazon Rekognition | fallback reader | | `reader.py` |
+| Amazon Rekognition | fallback reader: acts only if it finds all three numbers, otherwise asks him to type them | | `reader.py` |
 | Amazon Transcribe (hi-IN) | hears a Hindi voice note for warning symptoms (he confirms by button) | | `backend/dhoop/symptoms.py` |
 | AWS Lambda | decides (rules R1–R6) | | `backend/dhoop/decide.py` |
 | Amazon Polly (Kajal, hi-IN) | speaks Hindi | | `backend/dhoop/voice.py` |
@@ -75,7 +75,7 @@ Architecture, decisions and rejected alternatives: [ARCHITECTURE.md](ARCHITECTUR
 | Reading accuracy | [ADD METRIC] exact on [ADD METRIC] real photos (see eval/) |
 
 ## Engineering
-117 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
+126 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
 
 ## Built with
 **AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team; skills: hackathon-playbook, impeccable [ADD others used]. The Hindi voice in the product is Amazon Polly. [ADD: AI voice in the video, if any.]

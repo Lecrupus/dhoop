@@ -296,7 +296,11 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
         _sfn_success(deps, recheck_token, {"level": dec["level"], "reading": f"{rd['systolic']}/{rd['diastolic']}"})
     elif dec["follow_up"] in ("recheck_15m", "escalate_now"):
         _release_pending(key, deps, "new_reading")
-        _start_followup(key, dec, rd, now, deps, prof=prof)
+        extra = {}
+        if dec["rule"].startswith("R1"):        # a symptom, or the machine's irregular-beat icon
+            extra = {"reason": "emergency" if dec["level"] == d.EMERGENCY else "stop_walk",
+                     "symptom_hi": ", ".join(d.SYMPTOMS[c] for c in res.get("symptoms", []))}
+        _start_followup(key, dec, rd, now, deps, prof=prof, **extra)
     elif dec["level"] in (d.GREEN, d.YELLOW) and dec["walk_after_hour"] is not None and (
             4 <= now.hour < 12 or prof.get("demo_speed")):
         _release_pending(key, deps, "new_reading")     # one walk watch at a time
@@ -314,6 +318,7 @@ def _record(key, prof, now: datetime, res: dict, deps: Deps):
     deps.store.add_reading(key, iso, {
         "systolic": rd["systolic"], "diastolic": rd["diastolic"], "pulse": rd.get("pulse"),
         "confidence": rd["confidence"], "read_path": rd["path"], "model_id": rd["model_id"],
+        "irregular_beat": rd.get("irregular_beat"),
         "level": dec["level"], "rule": dec["rule"], "temp_now_c": dec["temp_now_c"],
         "walk_after_hour": dec["walk_after_hour"], "temp_at_walk_c": dec["temp_at_walk_c"],
         "temp_at_usual_c": usual})

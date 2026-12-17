@@ -44,10 +44,10 @@ class FakeTG:
 class FakeBedrock:
     """The 'photo' bytes carry the numbers so tests can choose the reading."""
     def converse(self, modelId, messages, **kw):
-        s, d, p = messages[0]["content"][0]["image"]["source"]["bytes"][3:].decode().split("-")
+        s, d, p, *icon = messages[0]["content"][0]["image"]["source"]["bytes"][3:].decode().split("-")
         return {"output": {"message": {"content": [{"text": json.dumps(
             {"is_bp_monitor": True, "systolic": int(s), "diastolic": int(d), "pulse": int(p),
-             "confidence": 0.96, "problem": None})}]}}, "usage": {}}
+             "confidence": 0.96, "irregular_heartbeat_icon": icon == ["ihb"], "problem": None})}]}}, "usage": {}}
 
 
 class FakePolly:
@@ -117,8 +117,8 @@ def tap(chat, data):
     return {"update_id": _uid[0], "callback_query": {"id": "cb", "data": data, "message": {"chat": {"id": chat}}}}
 
 
-def photo(chat, s, d, p):
-    return msg(chat, photo=[{"file_id": "small"}, {"file_id": f"{s}-{d}-{p}"}])
+def photo(chat, s, d, p, ihb=False):
+    return msg(chat, photo=[{"file_id": "small"}, {"file_id": f"{s}-{d}-{p}" + ("-ihb" if ihb else "")}])
 
 
 def onboard(deps, chat=ELDER):
@@ -438,3 +438,21 @@ def test_red_sos_and_symptom_alerts_keep_going_until_family_taps(deps, inp):
     assert not any(tok == "tok-fam" for tok, _ in deps.clients["sfn"].succeeded)
     assert deps.store.get_token(deps.key(ELDER), "ESCALATE")["token"] == "tok-fam"
     assert not any(c == SON and "जवाब दे दिया" in t for c, t, _ in deps.tg.sent)
+
+
+def test_irregular_heartbeat_icon_on_the_photo_means_sit_down_and_family(deps):
+    onboard(deps)
+    assert bot.handle_update(photo(ELDER, 132, 84, 88, ihb=True), deps) == "decision:red"
+    card = [t for c, t, _ in deps.tg.sent if c == ELDER and "बैठ जाइए" in t][-1]
+    assert "अनियमित धड़कन" in card and "पढ़ा गया: 132/84" in card
+    started = deps.clients["sfn"].started[-1]
+    assert started["follow_up"] == "escalate_now" and started["reason"] == "stop_walk"
+    assert "अनियमित धड़कन" in started["symptom_hi"]
+    item = deps.store.recent_readings(deps.key(ELDER), 1)[0]
+    assert item["irregular_beat"] is True and item["rule"] == "R1B_STOP_WALK"
+
+
+def test_no_icon_is_an_ordinary_reading(deps):
+    onboard(deps)
+    assert bot.handle_update(photo(ELDER, 132, 84, 72), deps) != "decision:red"
+    assert deps.store.recent_readings(deps.key(ELDER), 1)[0]["irregular_beat"] is False

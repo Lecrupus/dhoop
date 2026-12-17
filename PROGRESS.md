@@ -4,6 +4,12 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**19:40**: **Irregular-heartbeat icon + a safety fix found on a real photo.**
+- Bedrock now also reports the machine's irregular-heartbeat icon (`true` / `false` / `null`, optional, never fails a reading). Seen → treated like the reported symptom: R1B_STOP_WALK, sit down, no walk, family told with the reason. On real-01 (Omron) Nova Lite and Nova Pro said false/null in 4 runs, so no false alarm there. **Not yet tested on a screen that really shows the icon**: no such photo.
+- Second real photo (real-02): the user's photo of a family member taking a reading; **cropped to the machine before any AI saw it** (the face was in frame). Screen 147/106/92. Bedrock: 147/106/92 exact, 0.95. **Rekognition (fallback): 106/92, judged OK at 0.885**: it missed "147", so a 147/106 reading would have been acted on as 106/92. Fixed: the Rekognition path now needs all three numbers or it asks him to type them. On both real photos it now asks to type; it no longer acts on a wrong reading. Regression test added from this exact case.
+- Eval labels: 2 real photos so far (both read exactly by Bedrock). n = 2: not an accuracy figure.
+- 126 tests. Deployed; live /api/try on real-01 → Bedrock 141/103/100, icon null, 🟡 R4.
+
 **19:15**: **First real photo, read correctly by Bedrock.** A phone photo of an Omron upper-arm machine on a blanket, indoor evening light, sent through the Telegram bot. Screen: 141/103, pulse 100. Bedrock (`amazon.nova-lite-v1:0`): 141/103/100, all three exact, confidence 0.95, 815 ms. Decision 🟡 R4 (diastolic ≥ 100), and after 16:00 with no warm hour left → "no outdoor walk today". Saved as `eval/photos/real-01.jpg` (git-ignored) + a row in `eval/labels.csv` (true numbers read from the photo). n = 1: not an accuracy figure yet; 9 more to go.
 - Seen on the screen but not read by Dhoop: Omron's status icons next to the numbers. The medical reviewer said the irregular-heartbeat icon should stop the walk; the reader doesn't look for it yet.
 

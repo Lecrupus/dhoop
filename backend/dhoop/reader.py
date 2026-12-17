@@ -24,12 +24,17 @@ Return ONLY a JSON object, no other text:
 {"is_bp_monitor": true|false,
  "systolic": int|null, "diastolic": int|null, "pulse": int|null,
  "confidence": number between 0 and 1,
+ "irregular_heartbeat_icon": true|false|null,
  "problem": null | "blurry" | "glare" | "cut_off" | "not_a_bp_screen" | "no_reading_shown"}
 Rules:
 - systolic is usually the top/largest number (often labelled SYS or mmHg), diastolic the second (DIA), pulse the third (PUL or a heart symbol).
 - Ignore the date, time, memory number and battery icons.
 - If any digit is unreadable, set that value to null and lower confidence. Never guess a digit.
-- confidence is how sure you are that all three numbers are exactly right."""
+- confidence is how sure you are that all three numbers are exactly right.
+- irregular_heartbeat_icon: true only if the screen clearly shows the machine's irregular-heartbeat
+  warning (a heart symbol with a wave, zigzag or pulse line inside it, or the words IHB, IRREGULAR or
+  ARRHYTHMIA). A plain heart or heart outline that only marks the pulse row is NOT it: false.
+  If you cannot tell, null."""
 
 
 @dataclass
@@ -44,6 +49,7 @@ class ReadResult:
     latency_ms: int = 0
     problem: Optional[str] = None
     attempts: list = field(default_factory=list)
+    irregular_beat: Optional[bool] = None   # the machine's irregular-heartbeat icon (Bedrock only)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -74,6 +80,8 @@ def parse_model_json(text: str) -> dict:
                 raise ValueError(f"{key} is not an integer")
     if not isinstance(data.get("is_bp_monitor"), bool):
         raise ValueError("is_bp_monitor missing")
+    if not isinstance(data.get("irregular_heartbeat_icon"), bool):
+        data["irregular_heartbeat_icon"] = None      # optional: unknown, never a reason to fail
     return data
 
 
@@ -138,13 +146,14 @@ def parse_rekognition(detections: list) -> dict:
     big = sorted(sorted(nums, key=lambda n: -n[1])[:3], key=lambda n: n[0])
     vals = [n[2] for n in big]
     confs = [n[3] / 100 for n in big]
+    # All three big numbers, or nothing. With only two, we can't tell whether we have SYS/DIA
+    # or DIA/PULSE: on a real photo (17 Dec) Rekognition missed "147" and 147/106/92 came out
+    # as a confident 106/92. A wrong-but-confident reading is worse than asking him to type.
     data = {"is_bp_monitor": len(vals) >= 2, "systolic": None, "diastolic": None, "pulse": None,
             "confidence": round(min(confs) * 0.9, 3) if confs else 0.0, "problem": None}
-    if len(vals) >= 2:
-        data["systolic"], data["diastolic"] = vals[0], vals[1]
-    if len(vals) >= 3:
-        data["pulse"] = vals[2]
-    if len(vals) < 2:
+    if len(vals) == 3:
+        data["systolic"], data["diastolic"], data["pulse"] = vals
+    else:
         data["problem"] = "unreadable"
     return data
 
@@ -178,7 +187,8 @@ def read_bp(image: bytes, bedrock=None, rekognition=None,
                 if ok:
                     return ReadResult(True, data["systolic"], data["diastolic"], data.get("pulse"),
                                       float(data["confidence"]), "bedrock", model_id,
-                                      int((time.time() - t_start) * 1000), None, attempts)
+                                      int((time.time() - t_start) * 1000), None, attempts,
+                                      irregular_beat=data.get("irregular_heartbeat_icon"))
                 last_problem = problem
                 # A confident "not a BP screen" or "blurry" answer is final: ask for a new photo.
                 if problem in ("not_a_bp_screen", "blurry", "glare", "cut_off", "no_reading_shown"):

@@ -122,3 +122,26 @@ def test_rekognition_ignores_small_clock_digits():
     ("BP 158 96 pulse 80", (158, 96, 80)), ("90 140", None), ("hello", None)])
 def test_typed_reading(text, expected):
     assert parse_typed_reading(text) == expected
+
+
+# --- the machine's irregular-heartbeat icon (medical review, 17 Dec) -----------
+
+@pytest.mark.parametrize("icon,expect", [(True, True), (False, False), (None, None), ("yes", None), ("absent", None)])
+def test_irregular_heartbeat_icon_is_read_but_never_fails_the_reading(icon, expect):
+    data = json.loads(good())
+    if icon != "absent":
+        data["irregular_heartbeat_icon"] = icon
+    r = read_bp(JPEG, bedrock=FakeBedrock([json.dumps(data)]), models=["m1"])
+    assert r.ok and r.irregular_beat is expect
+
+
+def test_rekognition_cannot_see_icons():
+    r = read_bp(JPEG, rekognition=FakeRekognition([("141", 0.2, 0.2, 99), ("103", 0.45, 0.2, 99), ("100", 0.7, 0.15, 99)]))
+    assert r.ok and r.path == "rekognition" and r.irregular_beat is None
+
+
+def test_rekognition_with_only_two_numbers_asks_instead_of_guessing():
+    """Real photo, 17 Dec: screen 147/106/92, Rekognition saw only 106 and 92."""
+    r = read_bp(JPEG, rekognition=FakeRekognition([("106", 0.45, 0.2, 99), ("92", 0.7, 0.15, 99)]))
+    assert not r.ok and r.problem == "unreadable" and r.systolic is None
+    assert "लिखकर" in retake_message(r.problem)          # offers typing the numbers
