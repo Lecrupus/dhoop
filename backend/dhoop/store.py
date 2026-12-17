@@ -101,9 +101,13 @@ class Store:
         return (profile or {}).get("normal_systolic")
 
     # -- task tokens ----------------------------------------------------------
-    def put_token(self, key: str, kind: str, token: str, execution: str = ""):
+    def put_token(self, key: str, kind: str, token: str, execution: str = "", why: str = ""):
         self.t.put_item(Item={"PK": f"USER#{key}", "SK": f"TOKEN#{kind}", "token": token,
-                              "execution": execution, "ttl": int(time.time()) + 6 * 3600})
+                              "execution": execution, "why": why, "ttl": int(time.time()) + 6 * 3600})
+
+    def get_token(self, key: str, kind: str) -> Optional[dict]:
+        """The waiting token's item (token, why), without taking it."""
+        return self.t.get_item(Key={"PK": f"USER#{key}", "SK": f"TOKEN#{kind}"}).get("Item")
 
     def pop_token(self, key: str, kind: str) -> Optional[str]:
         resp = self.t.delete_item(Key={"PK": f"USER#{key}", "SK": f"TOKEN#{kind}"}, ReturnValues="ALL_OLD")

@@ -72,6 +72,8 @@ def handle_update(update: dict, deps: Deps) -> str:
 
     key = deps.key(chat_id)
     prof = deps.store.get_profile(key)
+    if prof and prof.get("step") == "done":
+        _elder_is_back(chat_id, key, prof, deps)
     if text in (SOS_TEXT, "/sos") and prof and prof.get("step") == "done":
         return _sos(chat_id, key, prof, deps)
     if text == "/test" and prof:
@@ -419,6 +421,31 @@ def _emergency(chat_id, key, prof, code: str, last: Optional[dict], deps: Deps) 
     return f"decision:{dec['level']}"
 
 
+def _elder_is_back(chat_id, key, prof, deps: Deps) -> bool:
+    """He wrote or tapped something. If family is being re-alerted only because he was
+    silent (walk not reported, morning check-in missed), end those alerts and tell family
+    he has replied. Red BP, SOS and symptom alerts are left alone: they keep repeating
+    until a family member taps "I called"."""
+    from .flow import SILENCE_ONLY
+    item = deps.store.get_token(key, "ESCALATE")
+    if not item or item.get("why") not in SILENCE_ONLY:
+        return False
+    token = deps.store.pop_token(key, "ESCALATE")
+    if not token:                       # family tapped at the same moment
+        return False
+    _sfn_success(deps, token, {"acked": False, "replied": True})
+    for fkey in prof.get("family") or []:
+        fam = deps.store.get_profile(fkey, family=True)
+        if fam:
+            rel = (fam.get("watching") or {}).get(key, "आपके परिजन")
+            deps.tg.send(fam["chat_id"], f"✅ {rel} ने अभी बॉट पर जवाब दे दिया है, इसलिए अब मैं दोबारा याद नहीं "
+                                         "दिलाऊँगी। फिर भी एक बार फ़ोन करके हाल पूछ लें तो अच्छा।")
+    deps.tg.send(chat_id, "👍 आपके परिवार को बता दिया है कि आपने जवाब दे दिया।")
+    _bump(deps, prof, {"silence_alerts_ended_by_reply": 1})
+    pipeline.log("silence_alert_ended", why=item.get("why"))
+    return True
+
+
 def _sos(chat_id, key, prof, deps: Deps) -> str:
     """One tap, nothing to read: tell him to sit, and alert family now."""
     text = "मैं आपके परिवार को अभी बता रही हूँ। बैठ जाइए या लेट जाइए। सीने में दर्द या साँस फूले तो 112 पर कॉल कीजिए।"
@@ -504,6 +531,8 @@ def _on_button(cb: dict, deps: Deps) -> str:
     prof = deps.store.get_profile(key)
     if prof is None:
         return _start(chat_id, deps)
+    if prof.get("step") == "done":
+        _elder_is_back(chat_id, key, prof, deps)
     if data == "consent_yes":
         prof.update({"step": "location", "consent_at": pipeline.now_ist().isoformat(timespec="seconds")})
         deps.store.put_profile(key, prof)

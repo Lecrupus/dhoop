@@ -18,7 +18,7 @@
 | Idea & impact | A 60-plus man in Bihar at 5:50 AM in a cold wave; cited winter-BP and cold-mortality figures; real elders' mornings, Fri–Sun (live tiles on the page) |
 | Built on AWS | Bedrock reads, Polly speaks, Step Functions escalates, EventBridge wakes, DynamoDB remembers, CloudWatch records; consoles at video 2:00–2:25 |
 | Design & usability | Zero-login demo, phone-first, Hindi voice and toggle, morning strip as the signature visual |
-| Execution | 110 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
+| Execution | 117 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
 | Demo video | [ADD LINK] |
 
 ## The problem
@@ -43,6 +43,8 @@ A dizzy 75-year-old can't read a card or type. Dhoop never needs him to be well 
 - **On the walk.** He can't measure BP outdoors, so the walk is watched instead: "लौटकर 🏠 लौट आया दबाइए; रास्ते में चक्कर, सीने में दर्द या साँस फूले तो रुकिए, बैठिए, 🆘 दबाइए." Not back by his walk length + 20 min → "क्या आप ठीक हैं?" → no answer in 10 min → his son: "पापा 9 बजे वॉक पर गए थे और अब तक लौटकर नहीं बताया."
 - **Missed morning.** 45 min after his usual walk time with no reading today → "क्या आप ठीक हैं?" → silence → family.
 - **A heard symptom.** A voice note (or typed text) with "सीने में दर्द" or "चक्कर" asks him to confirm by button; only an explicit "नहीं" cancels. No answer in 3 min → family. Chest pain, breathlessness, cold sweat or vomiting → "call 112"; dizziness or fever alone → "sit down, no walk" and family is told (thresholds reviewed by a medical student, see `docs/rules.md`).
+
+- **No crying wolf.** If family is being reminded only because he went quiet, any reply from him (a message, a photo, "मैं ठीक हूँ") ends the reminders and tells them "उन्होंने जवाब दे दिया". Red BP, 🆘 and symptom alerts keep repeating until a family member taps "मैंने कॉल कर लिया". (Our medical reviewer's condition for trusting it: "as long as it avoids alert fatigue".)
 
 Each of these is a Step Functions `waitForTaskToken` state whose **timeout** is the alarm. **Honest limit:** this is not fall detection. In the worst case (he collapses right after a normal reading) family hears within his walk length + 30 min, or 45 min + 10 min after a missed check-in.
 
@@ -73,7 +75,7 @@ Architecture, decisions and rejected alternatives: [ARCHITECTURE.md](ARCHITECTUR
 | Reading accuracy | [ADD METRIC] exact on [ADD METRIC] real photos (see eval/) |
 
 ## Engineering
-110 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
+117 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
 
 ## Built with
 **AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team; skills: hackathon-playbook, impeccable [ADD others used]. The Hindi voice in the product is Amazon Polly. [ADD: AI voice in the video, if any.]

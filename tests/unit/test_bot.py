@@ -394,3 +394,47 @@ def test_typed_hinglish_symptom_gets_the_same_confirm_flow(deps):
     assert bot.handle_update(msg(ELDER, "mujhe chakkar aa rhe hai"), deps) == "heard:dizzy"
     assert "आपने लिखा" in deps.tg.last(ELDER)
     assert deps.clients["sfn"].started[-1]["follow_up"] == "confirm_symptom"
+
+
+# --- alert fatigue (17 Dec review): his reply ends "he's gone quiet" alerts ----
+
+def _link_son(deps):
+    onboard(deps)
+    code = deps.tg.last(ELDER).split("fam_")[1].split()[0]
+    bot.handle_update(msg(SON, f"/start fam_{code}"), deps)
+    bot.handle_update(tap(SON, f"rel_0_{code}"), deps)
+
+
+def _family_alerted(deps, **inp):
+    from dhoop import flow
+    flow.handle({"action": "alert_family", "token": "tok-fam", "input": {
+        "user": deps.key(ELDER), "channel": "telegram", "reading": "124/80", "attempts": {"n": 1}, **inp}}, deps)
+
+
+@pytest.mark.parametrize("inp,how", [
+    ({"follow_up": "walk_watch", "walk_time_hi": "9:00"}, lambda: msg(ELDER, "ghar aa gaya")),
+    ({"follow_up": "missed_checkin"}, lambda: photo(ELDER, 132, 84, 72)),
+    ({"follow_up": "missed_checkin"}, lambda: tap(ELDER, "ok_fine")),
+])
+def test_his_reply_ends_a_silence_alert_and_tells_family(deps, inp, how):
+    _link_son(deps)
+    _family_alerted(deps, **inp)
+    bot.handle_update(how(), deps)
+    assert ("tok-fam", {"acked": False, "replied": True}) in deps.clients["sfn"].succeeded
+    assert deps.store.get_token(deps.key(ELDER), "ESCALATE") is None
+    assert any(c == SON and "जवाब दे दिया" in t for c, t, _ in deps.tg.sent)
+
+
+@pytest.mark.parametrize("inp", [
+    {"level": "red", "reading": "186/104"},                       # BP still high
+    {"reason": "sos"},
+    {"follow_up": "confirm_symptom", "heard": "chakkar"},         # reported a symptom
+    {"reason": "stop_walk", "symptom_hi": "बुखार"},
+])
+def test_red_sos_and_symptom_alerts_keep_going_until_family_taps(deps, inp):
+    _link_son(deps)
+    _family_alerted(deps, **inp)
+    bot.handle_update(msg(ELDER, "theek hoon"), deps)
+    assert not any(tok == "tok-fam" for tok, _ in deps.clients["sfn"].succeeded)
+    assert deps.store.get_token(deps.key(ELDER), "ESCALATE")["token"] == "tok-fam"
+    assert not any(c == SON and "जवाब दे दिया" in t for c, t, _ in deps.tg.sent)

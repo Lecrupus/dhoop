@@ -92,7 +92,12 @@ def ask(kind: str, token: str, inp: dict, deps: Deps) -> dict:
     return {"ok": True}
 
 
-def family_message(inp: dict, rel: str, n: int) -> str:
+# Alerts that exist only because he went quiet. Any reply from him ends these; red BP,
+# SOS and symptom alerts keep repeating until family taps (alert fatigue, 17 Dec review).
+SILENCE_ONLY = ("walk_silent", "missed_checkin")
+
+
+def alert_reason(inp: dict) -> str:
     reason = inp.get("reason") or ("emergency" if inp.get("level") == "emergency" else "red")
     if reason == "red" and "recheck_error" in inp:    # timed out waiting for the re-check photo
         reason = "no_recheck"
@@ -100,6 +105,11 @@ def family_message(inp: dict, rel: str, n: int) -> str:
         reason = "symptom_silent"
     if inp.get("follow_up") in ("walk_watch", "missed_checkin"):
         reason = "walk_silent" if inp["follow_up"] == "walk_watch" else "missed_checkin"
+    return reason
+
+
+def family_message(inp: dict, rel: str, n: int) -> str:
+    reason = alert_reason(inp)
     latest = (inp.get("recheck") or {}).get("reading") or inp.get("reading")
     why = FAMILY_WHY[reason].format(reading=latest, symptom=inp.get("symptom_hi", ""),
                                     heard=inp.get("heard", ""), walk_time=inp.get("walk_time_hi", ""))
@@ -125,7 +135,7 @@ def alert_family(token: str, inp: dict, deps: Deps) -> dict:
                                           "कृपया ख़ुद किसी अपने को फ़ोन कीजिए। तकलीफ़ हो तो 112। /family से किसी को जोड़िए।")
         _succeed(deps, token, {"acked": False, "reason": "no_family"})
         return {"ok": True, "family": 0}
-    deps.store.put_token(elder, "ESCALATE", token)
+    deps.store.put_token(elder, "ESCALATE", token, why=alert_reason(inp))
     sent = 0
     for fkey in family:
         fam = deps.store.get_profile(fkey, family=True)
