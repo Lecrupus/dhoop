@@ -18,7 +18,7 @@
 | Idea & impact | A 60-plus man in Bihar at 5:50 AM in a cold wave; cited winter-BP and cold-mortality figures; real elders' mornings, Fri–Sun (live tiles on the page) |
 | Built on AWS | Bedrock reads, Polly speaks, Step Functions escalates, EventBridge wakes, DynamoDB remembers, CloudWatch records; consoles at video 2:00–2:25 |
 | Design & usability | Zero-login demo, phone-first, Hindi voice and toggle, morning strip as the signature visual |
-| Execution | 76 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
+| Execution | 91 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
 | Demo video | [ADD LINK] |
 
 ## The problem
@@ -35,7 +35,16 @@ What the elders who used it said: [ADD: word-for-word quotes, with permission, S
 - **Measure:** he sends a photo of the BP screen (or a Hindi voice note about how he feels: Transcribe hears it, and he confirms any warning symptom by button). Bedrock reads systolic, diastolic and pulse as JSON with a confidence; if unsure, it asks for a retake. Nothing is guessed.
 - **Decide:** plain code, not AI. ISH 2020 bands + warning symptoms + today's hourly temperature + his own normal → 🟢 walk now / 🟡 wait for the sun until HH:00 / 🔴 rest and re-measure / 🚨 call 112. See [docs/rules.md](docs/rules.md).
 - **Act:** a Hindi voice reply (Polly, Kajal) and a colour card.
-- **Verify:** 🔴 → re-check in 15 min → still red, or no photo → family alerted, re-alerted every 15 min until someone taps "Maine call kar liya". 🟡 → at the warm hour: "Kya aapne dhoop ka intezaar kiya?"
+- **Verify:** 🔴 → re-check in 15 min → still red, or no photo → family alerted, re-alerted every 15 min until someone taps "Maine call kar liya".
+
+### Silence is the alarm
+A dizzy 75-year-old can't read a card or type. Dhoop never needs him to be well enough to use it:
+- **🆘 button, always on screen.** One tap, nothing to read: Dhoop says "बैठ जाइए, मैं परिवार को बता रही हूँ" and alerts family now.
+- **On the walk.** He can't measure BP outdoors, so the walk is watched instead: "लौटकर 🏠 लौट आया दबाइए; रास्ते में चक्कर, सीने में दर्द या साँस फूले तो रुकिए, बैठिए, 🆘 दबाइए." Not back by his walk length + 20 min → "क्या आप ठीक हैं?" → no answer in 10 min → his son: "पापा 9 बजे वॉक पर गए थे और अब तक लौटकर नहीं बताया."
+- **Missed morning.** 45 min after his usual walk time with no reading today → "क्या आप ठीक हैं?" → silence → family.
+- **A heard symptom.** A voice note with "चक्कर" (dizziness, the B in BE-FAST) or "सीने में दर्द" asks him to confirm by button; only an explicit "नहीं" cancels. No answer in 2 min → family.
+
+Each of these is a Step Functions `waitForTaskToken` state whose **timeout** is the alarm. **Honest limit:** this is not fall detection. In the worst case (he collapses right after a normal reading) family hears within his walk length + 30 min, or 45 min + 10 min after a missed check-in.
 
 ## Where AWS fits
 | Service | Its job in the story | In the video | In the code |
@@ -64,7 +73,7 @@ Architecture, decisions and rejected alternatives: [ARCHITECTURE.md](ARCHITECTUR
 | Reading accuracy | [ADD METRIC] exact on [ADD METRIC] real photos (see eval/) |
 
 ## Engineering
-76 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
+91 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
 
 ## Built with
 **AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team; skills: hackathon-playbook, impeccable [ADD others used]. The Hindi voice in the product is Amazon Polly. [ADD: AI voice in the video, if any.]

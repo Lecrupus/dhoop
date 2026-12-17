@@ -78,6 +78,8 @@ def nudge(event, _ctx):
     prof = deps.store.get_profile(event["user"])
     if not prof or prof.get("step") != "done":
         return {"ok": False}
+    if event.get("kind") == "guard":
+        return _guard(event["user"], prof, deps)
     forecast = pipeline.weather.fetch_today(prof["lat"], prof["lon"], pipeline.now_ist())
     now_t = next((h.temp_c for h in forecast or [] if h.hour == pipeline.now_ist().hour), None)
     temp = f" बाहर अभी {round(now_t)} डिग्री है।" if now_t is not None else ""
@@ -91,6 +93,21 @@ def nudge(event, _ctx):
     deps.store.bump({"nudges_sent": 1})
     pipeline.log("nudge", temp_now_c=now_t)
     return {"ok": True}
+
+
+def _guard(key: str, prof: dict, deps) -> dict:
+    """45 min after his usual walk time: no reading today means we ask if he is OK,
+    and silence alerts family. Silence is the alarm."""
+    now = pipeline.now_ist()
+    today = deps.store.t.get_item(Key={"PK": f"USER#{key}", "SK": f"MORNING#{now:%Y-%m-%d}"}).get("Item")
+    if today:
+        pipeline.log("guard", result="checked_in")
+        return {"ok": True, "checked_in": True}
+    pipeline.log("guard", result="missed_checkin")
+    bot._release_pending(key, deps, "missed_checkin")
+    bot._start_followup(key, {"follow_up": "missed_checkin", "level": "unknown"},
+                        {"systolic": "?", "diastolic": "?"}, now, deps, prof=prof)
+    return {"ok": True, "checked_in": False}
 
 
 # -- Judge web page + API -----------------------------------------------------

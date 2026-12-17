@@ -1,4 +1,8 @@
-"""Tasks the follow-up state machine calls. Each works for Telegram (real) and web (judge demo)."""
+"""Tasks the follow-up state machine calls. Each works for Telegram (real) and web (judge demo).
+
+Silence is the alarm: every "ask" stores a task token and waits for his tap. If he can't
+answer (dizzy, fallen, phone out of reach), the state machine times out and alerts family.
+"""
 from __future__ import annotations
 
 import json
@@ -7,15 +11,31 @@ from . import pipeline, voice
 from .bot import Deps
 
 RECHECK_HI = "⏰ पंद्रह मिनट हो गए। कृपया दोबारा BP नापकर मशीन की स्क्रीन की फ़ोटो भेजिए।"
+WALK_SAFETY_HI = ("रास्ते में चक्कर, सीने में दर्द या साँस फूले, तो रुकिए, बैठिए, और नीचे 🆘 दबाइए। "
+                  "लौटकर '🏠 लौट आया' दबाइए।")
+
+# What the family is told, by why the alert started.
+FAMILY_WHY = {
+    "red": "का BP दोबारा भी सीमा से बाहर है ({reading})",
+    "no_recheck": "का BP ज़्यादा था ({reading}) और 20 मिनट में दोबारा नापकर नहीं भेजा",
+    "emergency": "ने ख़तरे वाली तकलीफ़ बताई है: {symptom}",
+    "sos": "ने 🆘 दबाया है: तबीयत ठीक नहीं",
+    "symptom_silent": "ने आवाज़ में तकलीफ़ बताई (\"{heard}\") और फिर जवाब नहीं दिया",
+    "missed_checkin": "ने आज सुबह BP चेक नहीं किया, और \"क्या आप ठीक हैं?\" का जवाब भी नहीं दिया",
+    "walk_silent": "{walk_time} बजे वॉक पर गए थे, और अब तक लौटकर नहीं बताया, न जवाब दिया",
+}
 
 
 def handle(event: dict, deps: Deps) -> dict:
     action = event["action"]
     inp = event.get("input") or {}
     pipeline.log("flow", action=action, kind=event.get("kind"), channel=inp.get("channel"),
-                 level=inp.get("level"), attempts=(inp.get("attempts") or {}).get("n"))
+                 follow_up=inp.get("follow_up"), level=inp.get("level"),
+                 attempts=(inp.get("attempts") or {}).get("n"))
     if action == "ask_recheck":
         return ask_recheck(event["token"], inp, deps)
+    if action == "ask":
+        return ask(event["kind"], event["token"], inp, deps)
     if action == "alert_family":
         return alert_family(event["token"], inp, deps)
     if action == "notify":
@@ -35,11 +55,58 @@ def ask_recheck(token: str, inp: dict, deps: Deps) -> dict:
     return {"ok": True}
 
 
+def ask(kind: str, token: str, inp: dict, deps: Deps) -> dict:
+    """kind: confirm (symptom heard) | walk (on the walk) | ok (are you OK?)."""
+    if inp["channel"] == "web":
+        deps.store.update_demo(inp["demo_id"], state=f"waiting_{kind}", **{f"{kind}_token": token})
+        return {"ok": True}
+    key = inp["user"]
+    prof = deps.store.get_profile(key) or {}
+    chat = prof.get("chat_id")
+    deps.store.put_token(key, kind.upper(), token)
+    if not chat or kind == "confirm":      # the confirm question was already sent with the transcript
+        return {"ok": True}
+    if kind == "walk":
+        if inp.get("walk_at"):
+            t = inp.get("temp_at_walk_c")
+            text = f"☀️ अब धूप है{f', {round(t)} डिग्री' if t is not None else ''}। अब वॉक पर जा सकते हैं, गरम कपड़े पहनकर। "
+        else:
+            text = "🚶 वॉक पर जाइए, गरम कपड़े पहनकर। "
+        text += WALK_SAFETY_HI
+        deps.tg.send(chat, text, buttons=[[("🏠 लौट आया", "back")], [("आज वॉक नहीं", "nowalk")]])
+        _say(deps, chat, text.lstrip("☀️🚶 ").replace("🆘", "मदद वाला बटन").replace("'🏠 लौट आया'", "लौट आया"))
+    elif kind == "ok":
+        why = {"walk_watch": "आपने अभी तक वॉक से लौटकर नहीं बताया।",
+               "missed_checkin": "आज सुबह BP चेक नहीं हुआ।"}.get(inp.get("follow_up"), "")
+        text = f"🙏 {why} क्या आप ठीक हैं? नीचे दबाइए, नहीं तो मैं आपके परिवार को बता दूँगी।"
+        deps.tg.send(chat, text, buttons=[[("👍 मैं ठीक हूँ", "ok_fine")], [("🆘 मदद चाहिए", "sos")]])
+        _say(deps, chat, text[2:])
+    return {"ok": True}
+
+
+def family_message(inp: dict, rel: str, n: int) -> str:
+    reason = inp.get("reason") or ("emergency" if inp.get("level") == "emergency" else "red")
+    if reason == "red" and "recheck_error" in inp:    # timed out waiting for the re-check photo
+        reason = "no_recheck"
+    if inp.get("follow_up") == "confirm_symptom":
+        reason = "symptom_silent"
+    if inp.get("follow_up") in ("walk_watch", "missed_checkin"):
+        reason = "walk_silent" if inp["follow_up"] == "walk_watch" else "missed_checkin"
+    latest = (inp.get("recheck") or {}).get("reading") or inp.get("reading")
+    why = FAMILY_WHY[reason].format(reading=latest, symptom=inp.get("symptom_hi", ""),
+                                    heard=inp.get("heard", ""), walk_time=inp.get("walk_time_hi", ""))
+    again = f" (दोबारा याद दिला रही हूँ: {n + 1})" if n else ""
+    icon = "🟠" if reason in ("missed_checkin", "walk_silent") else "🔴"
+    return (f"{icon} धूप अलर्ट{again}\n\n{rel} {why}। कृपया उन्हें अभी फ़ोन कीजिए।\n"
+            "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।")
+
+
 def alert_family(token: str, inp: dict, deps: Deps) -> dict:
     n = (inp.get("attempts") or {}).get("n", 0)
-    latest = (inp.get("recheck") or {}).get("reading") or inp.get("reading")   # the re-check, if there was one
+    latest = (inp.get("recheck") or {}).get("reading") or inp.get("reading")
     if inp["channel"] == "web":
-        deps.store.update_demo(inp["demo_id"], state="family_alerted", ack_token=token, alerts=n + 1, reading=latest)
+        deps.store.update_demo(inp["demo_id"], state="family_alerted", ack_token=token, alerts=n + 1, reading=latest,
+                               family_text=family_message(inp, "पापा", n))
         return {"ok": True}
     elder = inp["user"]
     prof = deps.store.get_profile(elder) or {}
@@ -51,29 +118,24 @@ def alert_family(token: str, inp: dict, deps: Deps) -> dict:
         _succeed(deps, token, {"acked": False, "reason": "no_family"})
         return {"ok": True, "family": 0}
     deps.store.put_token(elder, "ESCALATE", token)
-    again = f" (दोबारा याद दिला रही हूँ: {n + 1})" if n else ""
     sent = 0
     for fkey in family:
         fam = deps.store.get_profile(fkey, family=True)
         if not fam:
             continue
         rel = (fam.get("watching") or {}).get(elder, "आपके परिजन")
-        what = ("ने ख़तरे वाली तकलीफ़ बताई है" if inp.get("level") == "emergency"
-                else f"का BP दोबारा भी सीमा से बाहर है ({latest})")
-        deps.tg.send(fam["chat_id"],
-                     f"🔴 धूप अलर्ट{again}\n\n{rel} {what}। कृपया उन्हें अभी फ़ोन कीजिए।\n"
-                     "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।",
-                     buttons=[[("✅ मैंने कॉल कर लिया", f"ack_{elder}")]])
+        deps.tg.send(fam["chat_id"], family_message(inp, rel, n), buttons=[[("✅ मैंने कॉल कर लिया", f"ack_{elder}")]])
         sent += 1
     if prof.get("chat_id") and n == 0:
         deps.tg.send(prof["chat_id"], "👨‍👩‍👦 मैंने आपके परिवार को बता दिया है। तब तक बैठकर आराम कीजिए।")
-    deps.store.bump({"family_alerts": 1})
+        _say(deps, prof["chat_id"], "मैंने आपके परिवार को बता दिया है। तब तक बैठकर आराम कीजिए।")
+    deps.store.bump({"family_alerts": 1}, sk="TEST" if prof.get("tester") else "REAL")
     return {"ok": True, "family": sent}
 
 
 def notify(kind: str, inp: dict, deps: Deps) -> dict:
     if inp.get("channel") == "web":
-        state = {"settled": "settled", "acked": "acked", "no_answer": "no_answer", "ask_waited": "done"}[kind]
+        state = {"settled": "settled", "acked": "acked", "no_answer": "no_answer"}.get(kind, "done")
         deps.store.update_demo(inp["demo_id"], state=state)
         return {"ok": True}
     prof = deps.store.get_profile(inp["user"]) or {}
@@ -85,9 +147,6 @@ def notify(kind: str, inp: dict, deps: Deps) -> dict:
     elif kind == "no_answer":
         deps.tg.send(chat, "परिवार से अभी जवाब नहीं आया। कृपया ख़ुद किसी अपने को फ़ोन कीजिए। "
                            "सीने में दर्द, साँस फूलना या चक्कर हो तो अभी 112 पर कॉल कीजिए।")
-    elif kind == "ask_waited":
-        deps.tg.send(chat, "☀️ क्या आज आपने धूप का इंतज़ार करके वॉक की?",
-                     buttons=[[("✅ हाँ", "waited_yes"), ("❌ नहीं", "waited_no")]])
     return {"ok": True}
 
 

@@ -1,4 +1,5 @@
 """Step Functions task handlers: re-check request, family alerts, notifications."""
+import pytest
 from dhoop import bot, flow
 from test_bot import ELDER, SON, msg, onboard, tap  # noqa: F401  (fixtures and helpers)
 from test_bot import deps  # noqa: F401
@@ -58,3 +59,24 @@ def test_web_demo_tasks_update_the_demo_record(deps):
     assert demo["state"] == "family_alerted" and demo["ack_token"] == "T5"
     flow.handle({"action": "notify", "kind": "acked", "input": {"channel": "web", "demo_id": "d1"}}, deps)
     assert deps.store.get_demo("d1")["state"] == "acked"
+
+
+@pytest.mark.parametrize("inp,expect", [
+    ({"reason": "sos"}, "🆘 दबाया"),
+    ({"follow_up": "walk_watch", "walk_time_hi": "9:00"}, "9:00 बजे वॉक पर गए थे"),
+    ({"follow_up": "missed_checkin"}, "BP चेक नहीं किया"),
+    ({"follow_up": "confirm_symptom", "heard": "चक्कर आ रहा है"}, "चक्कर आ रहा है"),
+    ({"level": "red", "reading": "186/104", "recheck_error": {}}, "20 मिनट में दोबारा"),
+])
+def test_family_is_told_why_they_are_being_alerted(inp, expect):
+    text = flow.family_message({"reading": "?", **inp}, "पापा", 0)
+    assert expect in text and "फ़ोन कीजिए" in text
+
+
+def test_are_you_ok_question_offers_fine_and_help(deps):
+    elder = deps.key(1001)
+    deps.store.put_profile(elder, {"chat_id": 1001, "step": "done"})
+    flow.handle({"action": "ask", "kind": "ok", "token": "tok-ok",
+                 "input": {"user": elder, "channel": "telegram", "follow_up": "missed_checkin"}}, deps)
+    assert [b[0][1] for b in deps.tg.buttons(1001)] == ["ok_fine", "sos"]
+    assert deps.store.pop_token(elder, "OK") == "tok-ok"

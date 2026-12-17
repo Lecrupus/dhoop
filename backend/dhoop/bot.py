@@ -13,6 +13,8 @@ from . import decide as d
 from . import pipeline, reader
 from .store import Store, user_key
 
+SOS_TEXT = "🆘 तबीयत ठीक नहीं"
+WALK_MINUTES = [30, 45, 60, 90]
 WALK_TIMES = ["05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30"]
 RELATIONS = ["पापा", "दादाजी", "नानाजी", "मम्मी", "दादी", "नानी"]
 
@@ -27,6 +29,7 @@ CONSENT_HI = (
     "क्या आप सहमत हैं?")
 HELP_HI = ("BP नापिए → स्क्रीन की फ़ोटो भेजिए → मैं बोलकर बताऊँगी।\n"
            "नंबर लिखकर भी भेज सकते हैं: 140 90 72\n"
+           "तबीयत ठीक न लगे: नीचे 🆘 दबाइए, या बोलकर वॉइस नोट भेजिए।\n"
            "/family: परिवार के लिए लिंक · /delete: सब मिटाइए · /start: फिर से शुरू")
 LEVEL_ICON = {d.GREEN: "🟢", d.YELLOW: "🟡", d.RED: "🔴", d.EMERGENCY: "🚨"}
 
@@ -63,10 +66,14 @@ def handle_update(update: dict, deps: Deps) -> str:
         return _delete(chat_id, deps)
     if text == "/help":
         deps.tg.send(chat_id, HELP_HI)
+        if (deps.store.get_profile(deps.key(chat_id)) or {}).get("step") == "done":
+            _send_sos_keyboard(chat_id, deps)       # brings the 🆘 button back if it was hidden
         return "help"
 
     key = deps.key(chat_id)
     prof = deps.store.get_profile(key)
+    if text in (SOS_TEXT, "/sos") and prof and prof.get("step") == "done":
+        return _sos(chat_id, key, prof, deps)
     if text == "/test" and prof:
         if not prof.get("tester"):
             prof["tester"] = True
@@ -153,7 +160,14 @@ def _finish_onboarding(chat_id, key, prof, deps: Deps) -> str:
     deps.tg.send(chat_id, f"✅ तैयार! रोज़ सुबह {nudge_h}:{nudge_m:02d} बजे मैं याद दिलाऊँगी।\n\n"
                           "BP नापिए और मशीन की स्क्रीन की फ़ोटो यहाँ भेजिए। अभी आज़माना हो तो अभी भेजिए।")
     _bump(deps, prof, {"elders_onboarded": 1})
+    _send_sos_keyboard(chat_id, deps)
     return _send_family_link(chat_id, key, deps)
+
+
+def _send_sos_keyboard(chat_id, deps: Deps):
+    deps.tg.send(chat_id, "नीचे का 🆘 बटन हमेशा यहीं रहेगा। तबीयत ठीक न लगे तो बस उसे दबाइए: कुछ पढ़ने या लिखने "
+                          "की ज़रूरत नहीं, मैं तुरंत आपके परिवार को बता दूँगी।",
+                 reply_keyboard=[[{"text": SOS_TEXT}]], persistent=True)
 
 
 def _send_family_link(chat_id, key, deps: Deps) -> str:
@@ -165,20 +179,23 @@ def _send_family_link(chat_id, key, deps: Deps) -> str:
 
 
 def _schedule_nudge(key: str, walk_time: str, deps: Deps):
+    """Two daily schedules: a nudge 15 min before his walk, and a guard 45 min after it
+    that starts the "missed check-in" follow-up if no reading came in today."""
     sch = deps.clients.get("scheduler")
     if sch is None or not deps.cfg.get("nudge_arn"):
         return
     h, m = map(int, walk_time.split(":"))
-    nh, nm = divmod(h * 60 + m - 15, 60)
-    args = dict(Name=f"nudge-{key}", GroupName=deps.cfg.get("schedule_group", "dhoop"),
-                ScheduleExpression=f"cron({nm} {nh} * * ? *)", ScheduleExpressionTimezone="Asia/Kolkata",
-                FlexibleTimeWindow={"Mode": "OFF"}, State="ENABLED",
-                Target={"Arn": deps.cfg["nudge_arn"], "RoleArn": deps.cfg["scheduler_role_arn"],
-                        "Input": json.dumps({"user": key})})
-    try:
-        sch.create_schedule(**args)
-    except sch.exceptions.ConflictException:
-        sch.update_schedule(**args)
+    for name, offset, kind in (("nudge", -15, "nudge"), ("guard", 45, "guard")):
+        th, tm = divmod(h * 60 + m + offset, 60)
+        args = dict(Name=f"{name}-{key}", GroupName=deps.cfg.get("schedule_group", "dhoop"),
+                    ScheduleExpression=f"cron({tm} {th} * * ? *)", ScheduleExpressionTimezone="Asia/Kolkata",
+                    FlexibleTimeWindow={"Mode": "OFF"}, State="ENABLED",
+                    Target={"Arn": deps.cfg["nudge_arn"], "RoleArn": deps.cfg["scheduler_role_arn"],
+                            "Input": json.dumps({"user": key, "kind": kind})})
+        try:
+            sch.create_schedule(**args)
+        except sch.exceptions.ConflictException:
+            sch.update_schedule(**args)
 
 
 def _delete(chat_id, deps: Deps) -> str:
@@ -187,7 +204,8 @@ def _delete(chat_id, deps: Deps) -> str:
     sch = deps.clients.get("scheduler")
     if sch is not None:
         try:
-            sch.delete_schedule(Name=f"nudge-{key}", GroupName=deps.cfg.get("schedule_group", "dhoop"))
+            for name in ("nudge", "guard"):
+                sch.delete_schedule(Name=f"{name}-{key}", GroupName=deps.cfg.get("schedule_group", "dhoop"))
         except Exception:
             pass
     deps.tg.send(chat_id, f"🗑️ आपका सारा डेटा मिटा दिया गया ({n} चीज़ें)। फिर से शुरू करने के लिए /start लिखिए।")
@@ -260,8 +278,12 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
 
     if recheck_token:
         _sfn_success(deps, recheck_token, {"level": dec["level"], "reading": f"{rd['systolic']}/{rd['diastolic']}"})
-    elif dec["follow_up"] in ("recheck_15m", "escalate_now", "ask_waited"):
-        _start_followup(key, dec, rd, now, deps)
+    elif dec["follow_up"] in ("recheck_15m", "escalate_now"):
+        _release_pending(key, deps, "new_reading")
+        _start_followup(key, dec, rd, now, deps, prof=prof)
+    elif dec["level"] in (d.GREEN, d.YELLOW) and dec["walk_after_hour"] is not None and 4 <= now.hour < 12:
+        _release_pending(key, deps, "new_reading")     # one walk watch at a time
+        _start_followup(key, {**dec, "follow_up": "walk_watch"}, rd, now, deps, prof=prof)
     return "decision:" + dec["level"]
 
 
@@ -301,28 +323,49 @@ def _bump(deps: Deps, prof: Optional[dict], counters: dict):
 
 
 def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str,
-                     demo_id: Optional[str] = None) -> dict:
+                     demo_id: Optional[str] = None, prof: Optional[dict] = None, **extra) -> dict:
     """Input for the follow-up state machine. Demo runs use seconds, not minutes (labelled in the UI)."""
     demo = channel == "web"
+    prof = prof or {}
     walk_at = None
-    if dec.get("walk_after_hour") is not None and not demo:
-        local = now.replace(hour=dec["walk_after_hour"], minute=5, second=0, microsecond=0)
+    wh = dec.get("walk_after_hour")
+    if wh is not None and wh > now.hour and not demo:
+        local = now.replace(hour=wh, minute=0, second=0, microsecond=0)
         walk_at = (local - timedelta(hours=5, minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    walk_minutes = int(prof.get("walk_minutes") or 45)
+    start_h = wh if (wh is not None and wh > now.hour) else now.hour
+    start_m = 0 if (wh is not None and wh > now.hour) else now.minute
     return {"user": user, "channel": channel, "follow_up": dec["follow_up"], "level": dec["level"],
             "reading": f"{rd['systolic']}/{rd['diastolic']}",
-            "recheck_wait_s": 20 if demo else 900,       # rest before re-measuring
-            "recheck_timeout_s": 120 if demo else 1200,  # no new photo in time -> family
-            "ack_timeout_s": 60 if demo else 900,        # family silent -> alert again
-            "walk_at": walk_at, "attempts": {"n": 0}, "demo_id": demo_id}
+            "recheck_wait_s": 20 if demo else 900,          # rest before re-measuring
+            "recheck_timeout_s": 120 if demo else 1200,     # no new photo in time -> family
+            "ack_timeout_s": 60 if demo else 900,           # family silent -> alert again
+            "confirm_timeout_s": 120,                       # heard a symptom, no answer -> family
+            "walk_timeout_s": (walk_minutes + 20) * 60,     # not back from the walk -> "are you OK?"
+            "ok_timeout_s": 600,                            # no answer to "are you OK?" -> family
+            "walk_at": walk_at, "temp_at_walk_c": dec.get("temp_at_walk_c"),
+            "walk_time_hi": f"{start_h % 12 or 12}:{start_m:02d}",
+            "attempts": {"n": 0}, "demo_id": demo_id, **extra}
 
 
-def _start_followup(key, dec: dict, rd: dict, now: datetime, deps: Deps):
+def _start_followup(key, dec: dict, rd: dict, now: datetime, deps: Deps, prof: Optional[dict] = None, **extra):
     sfn = deps.clients.get("sfn")
     if sfn is None or not deps.cfg.get("state_machine_arn"):
         return
-    payload = followup_payload(key, dec, rd, now, channel="telegram")
+    payload = followup_payload(key, dec, rd, now, channel="telegram", prof=prof, **extra)
     sfn.start_execution(stateMachineArn=deps.cfg["state_machine_arn"],
-                        name=f"{key[:12]}-{now:%Y%m%dT%H%M%S}", input=json.dumps(payload))
+                        name=f"{key[:12]}-{dec['follow_up'][:8]}-{now:%Y%m%dT%H%M%S}", input=json.dumps(payload))
+
+
+PENDING = ("CONFIRM", "WALK", "OK")
+
+
+def _release_pending(key, deps: Deps, why: str):
+    """End any open 'waiting for him' question, so an old question can't alert family later."""
+    for kind in PENDING:
+        token = deps.store.pop_token(key, kind)
+        if token:
+            _sfn_success(deps, token, {"released": why})
 
 
 def _sfn_success(deps: Deps, token: str, output: dict):
@@ -349,8 +392,31 @@ def _emergency(chat_id, key, prof, code: str, last: Optional[dict], deps: Deps) 
     pipeline.log("decision", channel="telegram", level=dec["level"], rule=dec["rule"], symptom=code)
     _bump(deps, prof, {"level_emergency": 1})
     rd = {"systolic": last["systolic"], "diastolic": last["diastolic"]} if last else {"systolic": "?", "diastolic": "?"}
-    _start_followup(key, dec, rd, pipeline.now_ist(), deps)
+    _release_pending(key, deps, "emergency")
+    _start_followup(key, dec, rd, pipeline.now_ist(), deps, prof=prof, reason="emergency", symptom_hi=d.SYMPTOMS[code])
     return "decision:emergency"
+
+
+def _sos(chat_id, key, prof, deps: Deps) -> str:
+    """One tap, nothing to read: tell him to sit, and alert family now."""
+    text = "मैं आपके परिवार को अभी बता रही हूँ। बैठ जाइए या लेट जाइए। सीने में दर्द या साँस फूले तो 112 पर कॉल कीजिए।"
+    deps.tg.send(chat_id, "🆘 " + text)
+    polly = deps.clients.get("polly")
+    if polly is not None:
+        from . import voice
+        try:
+            audio, _ = voice.speak(text, polly)
+            deps.tg.send_voice(chat_id, audio)
+        except Exception:
+            pass
+    pipeline.log("sos", channel="telegram")
+    _bump(deps, prof, {"sos": 1})
+    _release_pending(key, deps, "sos")
+    last = (deps.store.recent_readings(key, 1) or [None])[0]
+    rd = {"systolic": last["systolic"], "diastolic": last["diastolic"]} if last else {"systolic": "?", "diastolic": "?"}
+    _start_followup(key, {"follow_up": "escalate_now", "level": "emergency"}, rd, pipeline.now_ist(), deps,
+                    prof=prof, reason="sos")
+    return "sos"
 
 
 def _hear(chat_id, key, file_id: str, deps: Deps) -> str:
@@ -376,7 +442,12 @@ def _hear(chat_id, key, file_id: str, deps: Deps) -> str:
         return "heard:none"
     rows = [[(f"हाँ: {d.SYMPTOMS[c]}", f"s_{c}")] for c in found]
     rows.append([("❌ नहीं, ऐसा कुछ नहीं", "s_none")])
-    deps.tg.send(chat_id, f"मैंने सुना: “{text}”\n\nक्या आपको यह तकलीफ़ है? दबाइए:", buttons=rows)
+    deps.tg.send(chat_id, f"मैंने सुना: “{text}”\n\nक्या आपको यह तकलीफ़ है? दबाइए। "
+                          "2 मिनट में जवाब नहीं आया तो मैं आपके परिवार को बता दूँगी।", buttons=rows)
+    prof = deps.store.get_profile(key) or {}
+    _release_pending(key, deps, "new_voice_note")
+    _start_followup(key, {"follow_up": "confirm_symptom", "level": "emergency"}, {"systolic": "?", "diastolic": "?"},
+                    pipeline.now_ist(), deps, prof=prof, heard=text[:120])
     return "heard:" + ",".join(found)
 
 
@@ -414,9 +485,15 @@ def _on_button(cb: dict, deps: Deps) -> str:
         deps.tg.send(chat_id, "ठीक है, कुछ भी नहीं रखा गया। कभी भी /start लिखकर शुरू कर सकते हैं। 🙏")
         return "consent_declined"
     if data.startswith("walk_"):
-        prof.update({"walk_time": data[5:], "step": "normal"})
+        prof.update({"walk_time": data[5:], "step": "walk_len"})
         deps.store.put_profile(key, prof)
         _schedule_nudge(key, prof["walk_time"], deps)
+        deps.tg.send(chat_id, "आप कितनी देर वॉक करते हैं? (इतनी देर में लौटकर न बताया तो मैं पूछूँगी कि आप ठीक हैं या नहीं।)",
+                     buttons=[[(f"{n} मिनट", f"dur_{n}") for n in WALK_MINUTES]])
+        return "walk_len_asked"
+    if data.startswith("dur_"):
+        prof.update({"walk_minutes": int(data[4:]), "step": "normal"})
+        deps.store.put_profile(key, prof)
         deps.tg.send(chat_id, "आपका BP आमतौर पर कितना रहता है? लिखिए, जैसे 130 85\n(पता नहीं तो नीचे दबाइए।)",
                      buttons=[[("पता नहीं", "normal_skip")]])
         return "normal_asked"
@@ -427,8 +504,31 @@ def _on_button(cb: dict, deps: Deps) -> str:
         rows.append([("✅ कुछ नहीं, बस ठीक नहीं लग रहा", "s_none")])
         deps.tg.send(chat_id, "क्या हो रहा है? दबाइए:", buttons=rows)
         return "symptoms_asked"
+    if data == "sos":
+        return _sos(chat_id, key, prof, deps)
+    if data in ("back", "nowalk"):
+        token = deps.store.pop_token(key, "WALK")
+        if token:
+            _sfn_success(deps, token, {"returned": data == "back"})
+        _bump(deps, prof, {"walk_returned" if data == "back" else "walk_skipped": 1})
+        last = (deps.store.recent_readings(key, 1) or [{}])[0]
+        if data == "back" and last.get("level") == d.YELLOW:
+            deps.tg.send(chat_id, "🙏 बढ़िया! क्या आप धूप निकलने के बाद गए थे?",
+                         buttons=[[("✅ हाँ", "waited_yes"), ("❌ नहीं", "waited_no")]])
+        else:
+            deps.tg.send(chat_id, "🙏 ठीक है, दर्ज कर लिया।")
+        return data
+    if data == "ok_fine":
+        token = deps.store.pop_token(key, "OK")
+        if token:
+            _sfn_success(deps, token, {"fine": True})
+        deps.tg.send(chat_id, "🙏 धन्यवाद! ध्यान रखिए।")
+        return "ok_fine"
     if data.startswith("s_"):
         code = data[2:]
+        token = deps.store.pop_token(key, "CONFIRM")
+        if token:
+            _sfn_success(deps, token, {"confirmed": code != "none"})
         last = (deps.store.recent_readings(key, 1) or [None])[0]
         if code == "none":
             deps.tg.send(chat_id, "आज वॉक पर मत जाइए, आराम कीजिए। तकलीफ़ बढ़े तो 112 पर कॉल कीजिए। "

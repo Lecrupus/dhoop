@@ -37,6 +37,7 @@ SYMPTOMS = {
     "vision_loss": "अचानक धुंधला दिखना",
     "confusion": "उलझन या बेहोशी जैसा",
     "fainting": "बेहोश होना",
+    "dizzy": "अचानक तेज़ चक्कर या संतुलन बिगड़ना",   # BE-FAST: B = balance
 }
 
 GREEN, YELLOW, RED, EMERGENCY = "green", "yellow", "red", "emergency"

@@ -1,92 +1,340 @@
 {
-  "Comment": "Dhoop follow-up: rest and re-check after a red reading; alert family and keep alerting until a human taps 'Maine call kar liya'.",
+  "Comment": "Dhoop follow-up. Silence is the alarm: every question to the elder waits for his tap, and a timeout alerts family, who are re-alerted until a human taps 'Maine call kar liya'.",
   "StartAt": "Route",
   "States": {
     "Route": {
       "Type": "Choice",
       "Choices": [
-        {"Variable": "$.follow_up", "StringEquals": "escalate_now", "Next": "AlertFamily"},
-        {"Variable": "$.follow_up", "StringEquals": "recheck_15m", "Next": "RestBeforeRecheck"},
-        {"And": [{"Variable": "$.follow_up", "StringEquals": "ask_waited"},
-                 {"Variable": "$.walk_at", "IsString": true}], "Next": "WaitForWarmHour"}
+        {
+          "Variable": "$.follow_up",
+          "StringEquals": "escalate_now",
+          "Next": "AlertFamily"
+        },
+        {
+          "Variable": "$.follow_up",
+          "StringEquals": "recheck_15m",
+          "Next": "RestBeforeRecheck"
+        },
+        {
+          "Variable": "$.follow_up",
+          "StringEquals": "confirm_symptom",
+          "Next": "WaitForSymptomAnswer"
+        },
+        {
+          "Variable": "$.follow_up",
+          "StringEquals": "missed_checkin",
+          "Next": "AskAreYouOk"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.follow_up",
+              "StringEquals": "walk_watch"
+            },
+            {
+              "Variable": "$.walk_at",
+              "IsString": true
+            }
+          ],
+          "Next": "WaitForWalkTime"
+        },
+        {
+          "Variable": "$.follow_up",
+          "StringEquals": "walk_watch",
+          "Next": "OnTheWalk"
+        }
       ],
       "Default": "Done"
     },
-    "RestBeforeRecheck": {"Type": "Wait", "SecondsPath": "$.recheck_wait_s", "Next": "AskForRecheck"},
+    "RestBeforeRecheck": {
+      "Type": "Wait",
+      "SecondsPath": "$.recheck_wait_s",
+      "Next": "AskForRecheck"
+    },
     "AskForRecheck": {
       "Type": "Task",
       "Comment": "Ask for a new photo, then wait for it. The webhook returns the token with the new decision.",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
-      "Parameters": {"FunctionName": "${FlowFn}",
-                     "Payload": {"action": "ask_recheck", "token.$": "$$.Task.Token", "input.$": "$"}},
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "ask_recheck",
+          "token.$": "$$.Task.Token",
+          "input.$": "$"
+        }
+      },
       "TimeoutSecondsPath": "$.recheck_timeout_s",
       "ResultPath": "$.recheck",
-      "Retry": [{"ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "MaxAttempts": 2}],
-      "Catch": [{"ErrorEquals": ["States.Timeout"], "ResultPath": "$.recheck_error", "Next": "AlertFamily"}],
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "ResultPath": "$.recheck_error",
+          "Next": "AlertFamily"
+        }
+      ],
       "Next": "StillOutOfRange"
     },
     "StillOutOfRange": {
       "Type": "Choice",
-      "Choices": [{"Or": [{"Variable": "$.recheck.level", "StringEquals": "red"},
-                          {"Variable": "$.recheck.level", "StringEquals": "emergency"}], "Next": "AlertFamily"}],
+      "Choices": [
+        {
+          "Or": [
+            {
+              "Variable": "$.recheck.level",
+              "StringEquals": "red"
+            },
+            {
+              "Variable": "$.recheck.level",
+              "StringEquals": "emergency"
+            }
+          ],
+          "Next": "AlertFamily"
+        }
+      ],
       "Default": "Settled"
     },
     "Settled": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
-      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "settled", "input.$": "$"}},
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "notify",
+          "kind": "settled",
+          "input.$": "$"
+        }
+      },
       "ResultPath": null,
-      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
       "Next": "Done"
     },
     "AlertFamily": {
       "Type": "Task",
       "Comment": "Message every linked family member and wait until one of them confirms they called.",
       "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
-      "Parameters": {"FunctionName": "${FlowFn}",
-                     "Payload": {"action": "alert_family", "token.$": "$$.Task.Token", "input.$": "$"}},
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "alert_family",
+          "token.$": "$$.Task.Token",
+          "input.$": "$"
+        }
+      },
       "TimeoutSecondsPath": "$.ack_timeout_s",
       "ResultPath": "$.ack",
-      "Retry": [{"ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "MaxAttempts": 2}],
-      "Catch": [{"ErrorEquals": ["States.Timeout"], "ResultPath": "$.ack_error", "Next": "CountAlert"}],
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "ResultPath": "$.ack_error",
+          "Next": "CountAlert"
+        }
+      ],
       "Next": "FamilyResponded"
     },
     "CountAlert": {
       "Type": "Pass",
-      "Parameters": {"n.$": "States.MathAdd($.attempts.n, 1)"},
+      "Parameters": {
+        "n.$": "States.MathAdd($.attempts.n, 1)"
+      },
       "ResultPath": "$.attempts",
       "Next": "TooManyAlerts"
     },
     "TooManyAlerts": {
       "Type": "Choice",
-      "Choices": [{"Variable": "$.attempts.n", "NumericGreaterThanEquals": 4, "Next": "NoAnswer"}],
+      "Choices": [
+        {
+          "Variable": "$.attempts.n",
+          "NumericGreaterThanEquals": 4,
+          "Next": "NoAnswer"
+        }
+      ],
       "Default": "AlertFamily"
     },
     "FamilyResponded": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
-      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "acked", "input.$": "$"}},
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "notify",
+          "kind": "acked",
+          "input.$": "$"
+        }
+      },
       "ResultPath": null,
-      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
       "Next": "Done"
     },
     "NoAnswer": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
-      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "no_answer", "input.$": "$"}},
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "notify",
+          "kind": "no_answer",
+          "input.$": "$"
+        }
+      },
       "ResultPath": null,
-      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
       "Next": "Done"
     },
-    "WaitForWarmHour": {"Type": "Wait", "TimestampPath": "$.walk_at", "Next": "AskDidYouWait"},
-    "AskDidYouWait": {
+    "Done": {
+      "Type": "Succeed"
+    },
+    "WaitForSymptomAnswer": {
       "Type": "Task",
-      "Resource": "arn:aws:states:::lambda:invoke",
-      "Parameters": {"FunctionName": "${FlowFn}", "Payload": {"action": "notify", "kind": "ask_waited", "input.$": "$"}},
-      "ResultPath": null,
-      "Retry": [{"ErrorEquals": ["States.ALL"], "MaxAttempts": 2}],
+      "Comment": "He said a warning symptom in a voice note. 'Nahi' ends it; a tap on the symptom starts its own escalation; silence alerts family.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "ask",
+          "kind": "confirm",
+          "token.$": "$$.Task.Token",
+          "input.$": "$"
+        }
+      },
+      "TimeoutSecondsPath": "$.confirm_timeout_s",
+      "ResultPath": "$.confirm",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "ResultPath": "$.confirm_silent",
+          "Next": "AlertFamily"
+        }
+      ],
       "Next": "Done"
     },
-    "Done": {"Type": "Succeed"}
+    "WaitForWalkTime": {
+      "Type": "Wait",
+      "TimestampPath": "$.walk_at",
+      "Next": "OnTheWalk"
+    },
+    "OnTheWalk": {
+      "Type": "Task",
+      "Comment": "Tell him to walk now and tap 'Laut aaya' when back. No tap by walk length + 20 min -> ask if he is OK.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "ask",
+          "kind": "walk",
+          "token.$": "$$.Task.Token",
+          "input.$": "$"
+        }
+      },
+      "TimeoutSecondsPath": "$.walk_timeout_s",
+      "ResultPath": "$.walk",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "ResultPath": "$.walk_silent",
+          "Next": "AskAreYouOk"
+        }
+      ],
+      "Next": "Done"
+    },
+    "AskAreYouOk": {
+      "Type": "Task",
+      "Comment": "'Kya aap theek hain?' by voice and buttons. Silence alerts family.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${FlowFn}",
+        "Payload": {
+          "action": "ask",
+          "kind": "ok",
+          "token.$": "$$.Task.Token",
+          "input.$": "$"
+        }
+      },
+      "TimeoutSecondsPath": "$.ok_timeout_s",
+      "ResultPath": "$.ok",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "MaxAttempts": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "ResultPath": "$.ok_silent",
+          "Next": "AlertFamily"
+        }
+      ],
+      "Next": "Done"
+    }
   }
 }

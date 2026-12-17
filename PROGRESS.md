@@ -4,6 +4,15 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**11:20**: **"Silence is the alarm"** shipped and deployed, from the user's question "what if my grandfather is dizzy and can't use the bot?" and "what if BP rises on the walk?".
+- 🆘 button always on screen (persistent reply keyboard): one tap → spoken "बैठ जाइए" + family alerted now.
+- Walk check-in: after a 🟢/🟡 reading he is told to tap "🏠 लौट आया" when back, with warning signs to stop for. Not back by walk length (new onboarding question) + 20 min → "क्या आप ठीक हैं?" → 10 min silence → family.
+- Missed check-in guard: a second daily schedule, 45 min after his walk time. No reading today → "क्या आप ठीक हैं?" → silence → family.
+- Heard symptom: a voice note now waits 2 min for his button; silence → family. Only "नहीं" cancels. Dizziness ("चक्कर") added as a warning sign.
+- Family messages now say *why* (SOS / not back from walk / missed check-in / symptom heard and no reply / still red).
+- Live check on the demo channel (no phones messaged): `missed_checkin`, `walk_watch`, `confirm_symptom` all go silence → AskAreYouOk/AlertFamily → repeat → NoAnswer, SUCCEEDED. The existing tester profile got its guard schedule. 91 unit tests, 10 Playwright on the live URL pass.
+- Honest limit, written in README: not fall detection; worst case family hears within walk length + 30 min.
+
 **10:40**: **First real end-to-end run on a phone (team member's test, not an elder).** From the CloudWatch logs and Step Functions history: /start → consent → location → walk time → usual BP → family link (10:31–10:32); typed 164/96/78 → 🟡 R4, Hindi card + voice (10:34); symptom button → 🚨 → Step Functions `Route → AlertFamily → FamilyResponded → Done`: the linked family account got the alert and tapped "Maine call kar liya" (10:35). The morning-nudge schedule was created: `cron(45 5 * * ? *)`, Asia/Kolkata.
 - Fix: **testers are counted apart from real elders.** `/test` marks a profile as a tester, and its counts go to `STATS/TEST`. The team's test profile was marked, and its counts moved out of the real tally, so the judge page shows only real elders.
 - Fix: **"warmer walk" counts only for a real pre-walk check** (taken by his usual hour + 1, with the walk actually moved later). A 10 AM reading had been compared with the 6 AM forecast (+8 °C), which overstated the metric. 78 tests pass.

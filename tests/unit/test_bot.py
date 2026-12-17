@@ -18,10 +18,12 @@ ELDER, SON = 1001, 2002
 
 class FakeTG:
     def __init__(self):
-        self.sent, self.voices = [], []
+        self.sent, self.voices, self.keyboards = [], [], []
 
     def send(self, chat_id, text, buttons=None, **kw):
         self.sent.append((chat_id, text, buttons))
+        if kw.get("reply_keyboard"):
+            self.keyboards.append((chat_id, kw["reply_keyboard"], kw.get("persistent", False)))
 
     def send_voice(self, chat_id, mp3, caption=""):
         self.voices.append(chat_id)
@@ -123,7 +125,8 @@ def onboard(deps, chat=ELDER):
     assert bot.handle_update(msg(chat, "/start"), deps) == "consent_asked"
     assert bot.handle_update(tap(chat, "consent_yes"), deps) == "location_asked"
     assert bot.handle_update(msg(chat, location={"latitude": 25.594, "longitude": 85.137}), deps) == "walk_time_asked"
-    assert bot.handle_update(tap(chat, "walk_06:00"), deps) == "normal_asked"
+    assert bot.handle_update(tap(chat, "walk_06:00"), deps) == "walk_len_asked"
+    assert bot.handle_update(tap(chat, "dur_45"), deps) == "normal_asked"
     assert bot.handle_update(msg(chat, "130 85"), deps) == "family_link_sent"
 
 
@@ -151,7 +154,9 @@ def test_cold_morning_photo_says_wait_for_sun_with_voice(deps):
     assert card and "132/84" in card[0]
     assert deps.tg.voices == [ELDER]
     started = deps.clients["sfn"].started[0]
-    assert started["follow_up"] == "ask_waited" and started["walk_at"] == "2026-12-18T03:35:00Z"
+    # Walk watch: wait for 9 AM sun, then "walk now, tap when back"; silence -> "are you OK?" -> family
+    assert started["follow_up"] == "walk_watch" and started["walk_at"] == "2026-12-18T03:30:00Z"
+    assert started["walk_timeout_s"] == (45 + 20) * 60 and started["walk_time_hi"] == "9:00"
     stats = deps.store.stats()
     assert stats["readings"] == 1 and stats["mornings"] == 1 and stats["level_yellow"] == 1
     assert stats["warmer_walks_n"] == 1 and stats["warmer_walks_sum_c"] == pytest.approx(5.4)
@@ -241,11 +246,13 @@ def _voice_deps(deps, text):
     return deps
 
 
-def test_voice_note_with_symptom_asks_to_confirm_and_never_auto_escalates(deps):
+def test_voice_note_with_symptom_asks_to_confirm_and_silence_would_alert_family(deps):
     onboard(deps)
     _voice_deps(deps, "आज सुबह से सीने में दर्द है और साँस फूल रही है")
     assert bot.handle_update(msg(ELDER, voice={"file_id": "v1"}), deps) == "heard:chest_pain,breathless"
-    assert deps.clients["sfn"].started == []                       # nothing escalated yet
+    waiting = deps.clients["sfn"].started[-1]           # waits 2 min for his tap; silence -> family
+    assert waiting["follow_up"] == "confirm_symptom" and waiting["confirm_timeout_s"] == 120
+    assert "सीने में दर्द" in waiting["heard"]
     codes = [b[0][1] for b in deps.tg.buttons(ELDER)]
     assert codes == ["s_chest_pain", "s_breathless", "s_none"]
     assert bot.handle_update(tap(ELDER, "s_chest_pain"), deps) == "decision:emergency"
@@ -273,3 +280,74 @@ def test_late_morning_reading_does_not_claim_a_warmer_walk(deps, monkeypatch):
     monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 18, 8, 0))
     bot.handle_update(photo(ELDER, 164, 96, 78), deps)   # grade 2 at 8 AM -> walk at 9
     assert "warmer_walks_n" not in deps.store.stats()
+
+
+def test_dizziness_in_a_voice_note_is_a_warning_sign(deps):
+    onboard(deps)
+    _voice_deps(deps, "मुझे बहुत चक्कर आ रहा है")
+    assert bot.handle_update(msg(ELDER, voice={"file_id": "v3"}), deps) == "heard:dizzy"
+
+
+def test_saying_no_to_the_heard_symptom_ends_the_wait_without_alerting(deps):
+    from dhoop import flow
+    onboard(deps)
+    _voice_deps(deps, "सीने में दर्द तो नहीं है")
+    bot.handle_update(msg(ELDER, voice={"file_id": "v4"}), deps)
+    flow.handle({"action": "ask", "kind": "confirm", "token": "tok-c",
+                 "input": deps.clients["sfn"].started[-1]}, deps)
+    n = len(deps.clients["sfn"].started)
+    assert bot.handle_update(tap(ELDER, "s_none"), deps)
+    assert ("tok-c", {"confirmed": False}) in deps.clients["sfn"].succeeded
+    assert len(deps.clients["sfn"].started) == n          # no new escalation
+
+
+def test_sos_button_alerts_family_in_one_tap_and_speaks(deps):
+    onboard(deps)
+    assert (ELDER, [[{"text": bot.SOS_TEXT}]], True) in deps.tg.keyboards   # always on screen
+    deps.tg.voices.clear()
+    assert bot.handle_update(msg(ELDER, bot.SOS_TEXT), deps) == "sos"
+    started = deps.clients["sfn"].started[-1]
+    assert started["follow_up"] == "escalate_now" and started["reason"] == "sos"
+    assert deps.tg.voices == [ELDER] and "बैठ जाइए" in deps.tg.last(ELDER)
+
+
+def test_walk_check_in_back_button_ends_the_watch(deps):
+    from dhoop import flow
+    onboard(deps)
+    bot.handle_update(photo(ELDER, 124, 80, 70), deps)
+    inp = deps.clients["sfn"].started[-1]
+    flow.handle({"action": "ask", "kind": "walk", "token": "tok-w", "input": inp}, deps)
+    assert [b[0][1] for b in deps.tg.buttons(ELDER)] == ["back", "nowalk"]
+    assert bot.handle_update(tap(ELDER, "back"), deps) == "back"
+    assert ("tok-w", {"returned": True}) in deps.clients["sfn"].succeeded
+
+
+def test_a_new_reading_releases_the_old_walk_watch(deps):
+    from dhoop import flow
+    onboard(deps)
+    bot.handle_update(photo(ELDER, 124, 80, 70), deps)
+    flow.handle({"action": "ask", "kind": "walk", "token": "tok-old",
+                 "input": deps.clients["sfn"].started[-1]}, deps)
+    bot.handle_update(photo(ELDER, 126, 82, 71), deps)
+    assert ("tok-old", {"released": "new_reading"}) in deps.clients["sfn"].succeeded
+
+
+def test_onboarding_creates_nudge_and_missed_checkin_guard(deps):
+    onboard(deps)
+    made = {c["Name"].split("-")[0]: c for c in deps.clients["scheduler"].created}
+    assert made["nudge"]["ScheduleExpression"] == "cron(45 5 * * ? *)"
+    assert made["guard"]["ScheduleExpression"] == "cron(45 6 * * ? *)"
+    assert json.loads(made["guard"]["Target"]["Input"])["kind"] == "guard"
+
+
+def test_guard_starts_missed_checkin_only_when_no_reading_today(deps, monkeypatch):
+    from dhoop import handlers
+    onboard(deps)
+    key = deps.key(ELDER)
+    monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 18, 6, 45))
+    assert handlers._guard(key, deps.store.get_profile(key), deps)["checked_in"] is False
+    assert deps.clients["sfn"].started[-1]["follow_up"] == "missed_checkin"
+    bot.handle_update(photo(ELDER, 124, 80, 70), deps)
+    n = len(deps.clients["sfn"].started)
+    assert handlers._guard(key, deps.store.get_profile(key), deps)["checked_in"] is True
+    assert len(deps.clients["sfn"].started) == n

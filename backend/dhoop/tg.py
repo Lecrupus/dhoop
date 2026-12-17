@@ -20,12 +20,15 @@ class Telegram:
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
             return json.loads(r.read())
 
-    def send(self, chat_id, text: str, buttons=None, reply_keyboard=None, remove_keyboard=False, md=False):
+    def send(self, chat_id, text: str, buttons=None, reply_keyboard=None, remove_keyboard=False, md=False,
+             persistent=False):
         markup = None
         if buttons:
             markup = {"inline_keyboard": [[{"text": t, "callback_data": d} for t, d in row] for row in buttons]}
         elif reply_keyboard:
-            markup = {"keyboard": reply_keyboard, "resize_keyboard": True, "one_time_keyboard": True}
+            markup = {"keyboard": reply_keyboard, "resize_keyboard": True, "one_time_keyboard": not persistent}
+            if persistent:
+                markup["is_persistent"] = True
         elif remove_keyboard:
             markup = {"remove_keyboard": True}
         return self.call("sendMessage", chat_id=chat_id, text=text, reply_markup=markup,
