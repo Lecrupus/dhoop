@@ -528,7 +528,10 @@ def _on_button(cb: dict, deps: Deps) -> str:
             _sfn_success(deps, token, {"returned": data == "back"})
         _bump(deps, prof, {"walk_returned" if data == "back" else "walk_skipped": 1})
         last = (deps.store.recent_readings(key, 1) or [{}])[0]
-        if data == "back" and last.get("level") == d.YELLOW:
+        read_hour = int(last["SK"][len("READING#") + 11:][:2]) if last.get("SK") else None
+        postponed = last.get("walk_after_hour") is not None and read_hour is not None and \
+            int(last["walk_after_hour"]) > read_hour
+        if data == "back" and last.get("level") == d.YELLOW and postponed:
             deps.tg.send(chat_id, "🙏 बढ़िया! क्या आप धूप निकलने के बाद गए थे?",
                          buttons=[[("✅ हाँ", "waited_yes"), ("❌ नहीं", "waited_no")]])
         else:

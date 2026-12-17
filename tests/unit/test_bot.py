@@ -365,3 +365,17 @@ def test_demo_timers_need_a_test_profile_and_are_labelled(deps, monkeypatch):
     assert inp["follow_up"] == "walk_watch" and inp["walk_timeout_s"] == 60 and inp["demo_speed"]
     flow.handle({"action": "ask", "kind": "walk", "token": "t", "input": inp}, deps)
     assert "🎬 डेमो टाइमर" in deps.tg.last(ELDER)
+
+
+def test_did_you_wait_is_asked_only_when_the_walk_was_moved_later(deps, monkeypatch):
+    from dhoop import flow
+    onboard(deps)
+    bot.handle_update(photo(ELDER, 164, 96, 78), deps)          # 6 AM, 7 C -> walk after 9
+    flow.handle({"action": "ask", "kind": "walk", "token": "t1", "input": deps.clients["sfn"].started[-1]}, deps)
+    bot.handle_update(tap(ELDER, "back"), deps)
+    assert "धूप निकलने के बाद" in deps.tg.last(ELDER)
+    monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 18, 11, 0))   # already warm
+    bot.handle_update(photo(ELDER, 164, 96, 78), deps)
+    flow.handle({"action": "ask", "kind": "walk", "token": "t2", "input": deps.clients["sfn"].started[-1]}, deps)
+    bot.handle_update(tap(ELDER, "back"), deps)
+    assert "धूप निकलने के बाद" not in deps.tg.last(ELDER)
