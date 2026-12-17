@@ -20,6 +20,7 @@
   --step: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
 body { margin: 0; font: 400 var(--step)/1.55 var(--font); color: var(--night); background: var(--paper); }

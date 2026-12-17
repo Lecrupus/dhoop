@@ -172,6 +172,12 @@ const STATE_LABEL = {
   CountAlert: ["Alert again", "फिर अलर्ट"], FamilyResponded: ["Family called", "परिवार ने फ़ोन किया"], NoAnswer: ["No answer", "जवाब नहीं"], Done: ["Done", "पूरा"],
 };
 
+function showEscError(msg) {
+  const el = $("#esc-done");
+  el.hidden = false;
+  el.innerHTML = `<span class="err">${msg}</span>`;
+}
+
 function startDemo(id, level) {
   const box = $("#escalate");
   box.hidden = false; $("#recheck").hidden = true; $("#phone").hidden = true; $("#esc-done").hidden = true;
@@ -204,9 +210,9 @@ function startDemo(id, level) {
     try { const r = await api(`/api/demo/${id}/recheck`, { typed: b.dataset.re.split(",").map(Number), city: $("#city").value, sim_hour: SIM_HOUR });
       lastResult = r; render(r);
       if (r.audio_b64) { $("#audio").src = "data:audio/mpeg;base64," + r.audio_b64; $("#audio").play().catch(() => {}); }
-    } catch (e) { alert(e.message); } finally { b.disabled = false; }
+    } catch (e) { showEscError(e.message); } finally { b.disabled = false; }
   }; });
-  $("#ack").onclick = async () => { $("#ack").disabled = true; try { await api(`/api/demo/${id}/ack`, {}); } catch (e) { alert(e.message); } $("#ack").disabled = false; };
+  $("#ack").onclick = async () => { $("#ack").disabled = true; try { await api(`/api/demo/${id}/ack`, {}); } catch (e) { showEscError(e.message); } $("#ack").disabled = false; };
 }
 
 $("#play").addEventListener("click", () => { const a = $("#audio"); if (a.src) { a.currentTime = 0; a.play(); } });

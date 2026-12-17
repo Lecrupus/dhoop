@@ -4,6 +4,16 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**08:45**: Whole loop deployed and verified live on AWS, except Bedrock (still "Operation not allowed" at 08:43) and the Telegram token (waiting for the user).
+- Shipped: decision engine (rules R1–R6, 33 tests); reader (Bedrock JSON + schema check + retry + fallback model + Rekognition); Polly Kajal voice; Telegram bot (Hindi consent, location, walk time, usual BP, family link, photo check, symptoms, /delete); Step Functions follow-up (re-check → alert family → re-alert ×4 → ack); EventBridge Scheduler nudges; DynamoDB single table; S3 7-day photos; SSM secrets; CloudWatch dashboard + EMF metrics; judge page with morning strip and live escalation. 68 unit/flow tests pass.
+- Live URL: https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/
+- Verified live by curl: typed reading → real forecast → decision → Polly mp3; web escalation through all 8 states to ExecutionSucceeded.
+- **Decision: Bedrock models are in-region** (`amazon.nova-lite-v1:0` → `amazon.nova-pro-v1:0`), not `apac.*`/`au.*` profiles, because cross-region profiles route to regions the org SCP denies.
+- Playwright journey on the live URL (360 + 1280): **10/10 pass** after fixing a CSS bug (`display:flex` overrode `[hidden]`, so re-check buttons showed before Step Functions was waiting; the API correctly answered 409).
+- Citations found and verified: Goyal 2018 (North India, +9.01 mmHg winter systolic), Fu 2018 (PLOS Med, ~197,000 cold-attributable deaths). Three-City figures marked [VERIFY].
+- Photo path verified live with Bedrock blocked: a synthetic LCD image (smoke test only, not eval data) was read by Rekognition as 164/96/78, decided and spoken.
+- Next: impeccable design pass; Telegram live once the token is in.
+
 **08:10**: Clock started at 08:00. Repo created; first commit.
 - **Region decision: ap-southeast-2 (Sydney).** Pre-flight at 02:40 found the AWS account's organisation policy (SCP) denies every region except Sydney; ap-south-1, us-east-1, us-west-2, ap-southeast-1 and eu-west-1 are all denied. In Sydney: Polly Kajal hi-IN neural (real audio generated), Transcribe, S3, Lambda, DynamoDB, Step Functions, EventBridge Scheduler, API Gateway v2, CloudFormation, SNS, SSM, Rekognition and Textract all answer. Details in `ARCHITECTURE.md` → Region.
 - **Blocker: Bedrock Converse returns "Operation not allowed"** (new-account verification). Re-tested at 08:02 on apac.amazon.nova-lite-v1:0, au.anthropic.claude-haiku-4-5, global.amazon.nova-2-lite: still blocked. Retrying hourly. If still blocked at 12:00, the user contacts AWS (aws-verification@amazon.com or a free Account-and-billing Support case).

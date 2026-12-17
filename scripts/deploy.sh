@@ -21,7 +21,8 @@ find build -name __pycache__ -prune -exec rm -rf {} +
 "$AWS" cloudformation package --region "$REGION" --template-file infra/template.yaml \
   --s3-bucket "$ARTIFACTS" --s3-prefix "$STACK" --output-template-file .aws-sam/packaged.yaml >/dev/null
 PARAMS=("Version=$(git rev-parse --short HEAD)")
-if [ -n "${1:-}" ]; then PARAMS+=("BotUsername=$1"); fi
+BOT=${1:-$("$AWS" ssm get-parameter --region "$REGION" --name /dhoop/telegram/username --query Parameter.Value --output text 2>/dev/null || true)}
+if [ -n "$BOT" ]; then PARAMS+=("BotUsername=$BOT"); fi
 "$AWS" cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-file .aws-sam/packaged.yaml \
   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset \
   --parameter-overrides "${PARAMS[@]}"
