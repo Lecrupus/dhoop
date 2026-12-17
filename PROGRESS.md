@@ -4,6 +4,8 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**18:56**: First photo through the Telegram bot with Bedrock as reader: read 120/80 pulse 91, all correct, `amazon.nova-lite-v1:0`, confidence 0.95, 724 ms. **But the image was a manufacturer's product photo** (clean cut-out on white), not a phone photo of a real machine, so it doesn't count as real-world evidence and isn't used in the eval or video. Still needed: phone photos of Papa's machine.
+
 **18:47**: **Bedrock works.** Converse on amazon.nova-lite-v1:0 in ap-southeast-2 answered "OK" (blocked from 08:02 to 17:32). Live smoke test on /api/try with a synthetic BP-screen image (drawn for the test, not a real machine, not committed): read 152/94 pulse 78, `path: bedrock`, `amazon.nova-lite-v1:0`, confidence 0.95, 601 ms, decision 🟢 R6. No code change needed: Bedrock was always the primary reader; Rekognition stays the labelled fallback. Hourly check stopped. Next: real photos of Papa's machine for eval/labels.csv, and re-film A9b/A9c so the console shows a Bedrock reading.
 
 **17:32**: Hourly Bedrock check: still "Operation not allowed". Plan B decision due 18:00.
