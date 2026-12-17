@@ -138,3 +138,42 @@ def test_high_reading_when_already_warm_does_not_say_wait_for_the_sun():
     dec = decide(Reading(164, 96, 78), datetime(2026, 12, 17, 11, 29), warm_day)
     assert dec.level == YELLOW and dec.walk_after_hour == 11
     assert "धूप आने दीजिए" not in dec.title_hi + dec.speech_hi and "धीरे" in dec.title_hi
+
+
+# --- 17 Dec medical review (docs/user-research.md) ----------------------------
+
+def test_dizziness_alone_means_sit_down_and_family_not_112():
+    d = decide(Reading(124, 80, 72), AT_6, MILD, symptoms=["dizzy"])
+    assert d.level == RED and d.rule == "R1B_STOP_WALK"
+    assert d.escalate_family and d.follow_up == "escalate_now"
+    assert d.title_hi == "बैठ जाइए, आज वॉक नहीं" and "112 पर कॉल" in d.speech_hi   # 112 only if worse
+
+
+@pytest.mark.parametrize("extra", ["chest_pain", "cold_sweat", "nausea"])
+def test_dizziness_with_a_red_flag_is_112(extra):
+    d = decide(Reading(124, 80, 72), AT_6, MILD, symptoms=["dizzy", extra])
+    assert d.level == EMERGENCY and d.title_hi == "अभी 112 पर कॉल कीजिए"
+
+
+@pytest.mark.parametrize("code", ["fever", "irregular_beat"])
+def test_fever_or_irregular_beat_icon_stops_the_walk(code):
+    assert decide(Reading(124, 80, 72), AT_6, MILD, symptoms=[code]).rule == "R1B_STOP_WALK"
+
+
+@pytest.mark.parametrize("p,rule", [(100, "R6_WALK_NOW"), (101, "R4_HIGH_OR_ABOVE_NORMAL"),
+                                    (120, "R4_HIGH_OR_ABOVE_NORMAL"), (121, "R3_LOW_OR_PULSE")])
+def test_fast_resting_pulse_is_yellow(p, rule):
+    d = decide(Reading(124, 80, p), AT_6, MILD)
+    assert d.rule == rule
+    if rule.startswith("R4"):
+        assert d.level == YELLOW and f"धड़कन {p}" in d.card_hi
+
+
+def test_yellow_walk_only_if_completely_fine():
+    d = decide(Reading(164, 96, 78), AT_6, PATNA_COLD)
+    assert d.level == YELLOW and "पूरी तरह ठीक लगे तभी" in d.card_hi and "वॉक छोड़" in d.speech_hi
+
+
+def test_green_still_says_dont_go_if_unwell():
+    d = decide(Reading(124, 80, 72), AT_6, MILD)
+    assert d.level == GREEN and "तबीयत ठीक न लगे" in d.card_hi and "🆘" in d.card_hi

@@ -20,6 +20,7 @@ HIGH_DIA = 100            # 100–109: grade 2, walk only in warmth
 LOW_SYS = 90              # < 90 systolic: too low
 PULSE_LOW = 50            # pulse < 50
 PULSE_HIGH = 120          # pulse > 120
+PULSE_FAST = 100          # resting pulse > 100: yellow (medical reviewer, 17 Dec)
 ABOVE_OWN_NORMAL = 25     # systolic this far above his own normal
 COLD_NOW_C = 10.0         # below this now: wait for the sun
 WARM_ENOUGH_C = 12.0      # first hour at or above this is the walk window
@@ -28,7 +29,9 @@ LAST_WALK_HOUR = 16       # don't suggest a walk at or after 16:00
 # Plausible ranges for a home BP machine. Outside them, the reading is rejected.
 PLAUSIBLE = {"systolic": (60, 260), "diastolic": (30, 160), "pulse": (30, 200)}
 
-SYMPTOMS = {
+# Call 112 now. Reviewed 17 Dec by a medical student (docs/user-research.md): added cold sweat
+# and nausea; dizziness alone moved to STOP_WALK.
+CALL_112 = {
     "chest_pain": "सीने में दर्द या दबाव",
     "breathless": "साँस फूलना",
     "one_side_weak": "एक तरफ़ कमज़ोरी या सुन्नपन",
@@ -37,8 +40,17 @@ SYMPTOMS = {
     "vision_loss": "अचानक धुंधला दिखना",
     "confusion": "उलझन या बेहोशी जैसा",
     "fainting": "बेहोश होना",
-    "dizzy": "अचानक तेज़ चक्कर या संतुलन बिगड़ना",   # BE-FAST: B = balance
+    "cold_sweat": "अचानक ठंडा पसीना",
+    "nausea": "अचानक जी मिचलाना या उल्टी",
 }
+# No walk today: sit down, and the family is told. Not 112 on its own; 112 if a CALL_112
+# symptom comes with it.
+STOP_WALK = {
+    "dizzy": "चक्कर या संतुलन बिगड़ना",
+    "fever": "बुखार",
+    "irregular_beat": "BP मशीन पर अनियमित धड़कन का निशान",
+}
+SYMPTOMS = {**CALL_112, **STOP_WALK}
 
 GREEN, YELLOW, RED, EMERGENCY = "green", "yellow", "red", "emergency"
 DISCLAIMER_HI = "धूप डॉक्टर नहीं है।"
@@ -134,7 +146,7 @@ def decide(reading: Reading,
     # R1: warning symptoms beat everything.
     checked.append("R1_SYMPTOMS")
     if any(x in SYMPTOMS for x in symptoms):
-        return emergency(symptoms, checked)
+        return emergency(symptoms, checked)     # 112, or "sit down" for STOP_WALK alone
 
     # R2: severe high.
     checked.append("R2_SEVERE_HIGH")
@@ -146,6 +158,7 @@ def decide(reading: Reading,
     # R3: too low, or pulse out of range.
     checked.append("R3_LOW_OR_PULSE")
     pulse_bad = reading.pulse is not None and (reading.pulse < PULSE_LOW or reading.pulse > PULSE_HIGH)
+    pulse_fast = reading.pulse is not None and PULSE_FAST < reading.pulse <= PULSE_HIGH
     if reading.systolic < LOW_SYS or pulse_bad:
         return _red(reading, "R3_LOW_OR_PULSE", is_recheck, checked,
                     reason_hi=f"धड़कन {reading.pulse} है, यह सामान्य सीमा से बाहर है।" if pulse_bad
@@ -156,15 +169,20 @@ def decide(reading: Reading,
     now_hour = now.hour
     temp_now = _temp_at(forecast, now_hour) if forecast else None
 
-    # R4: high (grade 2), or well above his own normal: walk only in warmth.
+    # R4: high (grade 2), well above his own normal, or a fast resting pulse: walk only in warmth.
     checked.append("R4_HIGH_OR_ABOVE_NORMAL")
     above_normal = (own_normal_systolic is not None
                     and reading.systolic >= own_normal_systolic + ABOVE_OWN_NORMAL)
     high = reading.systolic >= HIGH_SYS or reading.diastolic >= HIGH_DIA
-    if high or above_normal:
-        why_hi = "यह आपके सामान्य BP से काफ़ी ज़्यादा है।" if above_normal and not high else "यह ज़्यादा है।"
-        why_en = (f"Systolic {reading.systolic} is {ABOVE_OWN_NORMAL}+ above his normal {own_normal_systolic}."
-                  if above_normal and not high else f"BP {bp_text} is in the {HIGH_SYS}/{HIGH_DIA} band.")
+    if high or above_normal or pulse_fast:
+        if high:
+            why_hi, why_en = "यह ज़्यादा है।", f"BP {bp_text} is in the {HIGH_SYS}/{HIGH_DIA} band."
+        elif above_normal:
+            why_hi = "यह आपके सामान्य BP से काफ़ी ज़्यादा है।"
+            why_en = f"Systolic {reading.systolic} is {ABOVE_OWN_NORMAL}+ above his normal {own_normal_systolic}."
+        else:
+            why_hi = f"धड़कन {reading.pulse} है, आराम में यह तेज़ है।"
+            why_en = f"Resting pulse {reading.pulse} is above {PULSE_FAST}."
         if forecast is None:
             return _weather_unknown(reading, "R4_HIGH_OR_ABOVE_NORMAL", checked, why_hi, why_en)
         warm = first_warm_hour(forecast, now_hour)
@@ -205,8 +223,8 @@ def decide(reading: Reading,
     return Decision(
         level=GREEN, rule="R6_WALK_NOW",
         title_hi="अभी वॉक पर जा सकते हैं",
-        speech_hi=f"{_bp_speech(reading)}{temp_words} आप अभी वॉक पर जा सकते हैं। टोपी, मफ़लर और गरम कपड़े पहनकर जाइए।",
-        card_hi=f"BP {bp_text}{pulse_text}।{temp_words} टोपी, मफ़लर, गरम कपड़े पहनकर जाइए।",
+        speech_hi=f"{_bp_speech(reading)}{temp_words} आप अभी वॉक पर जा सकते हैं। टोपी, मफ़लर और गरम कपड़े पहनकर जाइए। तबीयत ठीक न लगे, तो मत जाइए।",
+        card_hi=f"BP {bp_text}{pulse_text}।{temp_words} टोपी, मफ़लर, गरम कपड़े पहनकर जाइए। {UNWELL_HI}",
         title_en="OK to walk now",
         detail_en=f"BP {bp_text} below {HIGH_SYS}/{HIGH_DIA}; now {temp_now if temp_now is not None else '?'}°C ≥ {COLD_NOW_C:g}°C.",
         walk_after_hour=now_hour, temp_now_c=temp_now, temp_at_walk_c=temp_now,
@@ -215,10 +233,28 @@ def decide(reading: Reading,
 
 # --- helpers -----------------------------------------------------------------
 
+UNWELL_HI = "तबीयत ठीक न लगे तो मत जाइए, 🆘 दबाइए।"
+FEEL_FINE_HI = "पूरी तरह ठीक लगे तभी जाइए, वरना आज वॉक छोड़ दीजिए।"
+
+
 def emergency(symptoms: Sequence[str], checked: Optional[list] = None) -> Decision:
-    """R1 on its own: a warning symptom needs no BP reading to act on."""
+    """R1 on its own: a warning symptom needs no BP reading to act on.
+
+    A CALL_112 symptom means call 112 and alert family. A STOP_WALK symptom alone (dizziness,
+    fever, the machine's irregular-beat icon) means sit down, no walk, family told: not 112."""
     named = [SYMPTOMS[s] for s in symptoms if s in SYMPTOMS]
     known = [s for s in symptoms if s in SYMPTOMS]
+    if not any(s in CALL_112 for s in symptoms):
+        return Decision(
+            level=RED, rule="R1B_STOP_WALK",
+            title_hi="बैठ जाइए, आज वॉक नहीं",
+            speech_hi=("अभी बैठ जाइए, आज वॉक पर मत जाइए। मैं आपके परिवार को बता रही हूँ। "
+                       "अगर सीने में दर्द, साँस फूलना, ठंडा पसीना या उल्टी हो, तो अभी 112 पर कॉल कीजिए।"),
+            card_hi=f"तकलीफ़: {', '.join(named)}। बैठ जाइए, आज वॉक नहीं। परिवार को बताया जा रहा है। "
+                    "सीने में दर्द, साँस फूलना, ठंडा पसीना या उल्टी हो तो 112।",
+            title_en="Sit down, no walk today",
+            detail_en=f"Stop-walk symptom reported ({', '.join(known)}), no 112 symptom. Family alerted.",
+            follow_up="escalate_now", escalate_family=True, rules_checked=checked or ["R1_SYMPTOMS"])
     return Decision(
         level=EMERGENCY, rule="R1_SYMPTOMS",
         title_hi="अभी 112 पर कॉल कीजिए",
@@ -263,8 +299,8 @@ def _wait_for(reading: Reading, rule: str, warm: HourTemp, now_hour: int,
             level=YELLOW, rule=rule,
             title_hi="धूप है: धीरे और कम देर चलिए",
             speech_hi=(f"{_bp_speech(reading)} {lead_hi} अभी धूप है, {_deg(warm.temp_c)} डिग्री। "
-                       "वॉक पर जा सकते हैं, पर आज धीरे और कम देर चलिए। गरम कपड़े पहनकर जाइए।"),
-            card_hi=f"BP {bp_text}। {lead_hi} अभी धूप है ({_deg(warm.temp_c)}°): वॉक अभी, धीरे और कम देर।",
+                       f"वॉक पर जा सकते हैं, पर आज धीरे और कम देर चलिए। गरम कपड़े पहनकर जाइए। {FEEL_FINE_HI}"),
+            card_hi=f"BP {bp_text}। {lead_hi} अभी धूप है ({_deg(warm.temp_c)}°): वॉक अभी, धीरे और कम देर। {FEEL_FINE_HI}",
             title_en="Warm now: walk, but gently and shorter",
             detail_en=f"{lead_en} It is already ≥ {WARM_ENOUGH_C:g}°C ({warm.temp_c:.1f}°C), so no wait.",
             walk_after_hour=warm.hour, temp_now_c=temp_now, temp_at_walk_c=warm.temp_c,
@@ -275,8 +311,8 @@ def _wait_for(reading: Reading, rule: str, warm: HourTemp, now_hour: int,
         level=YELLOW, rule=rule,
         title_hi="धूप आने दीजिए",
         speech_hi=(f"{_bp_speech(reading)} {lead_hi} धूप आने दीजिए। {when_hi} वॉक पर जाइए, "
-                   f"तब {_deg(warm.temp_c)} डिग्री होगा। गरम कपड़े पहनकर जाइए।"),
-        card_hi=f"BP {bp_text}। {lead_hi} वॉक: {when_card} ({_deg(warm.temp_c)}°)।",
+                   f"तब {_deg(warm.temp_c)} डिग्री होगा। गरम कपड़े पहनकर जाइए। {FEEL_FINE_HI}"),
+        card_hi=f"BP {bp_text}। {lead_hi} वॉक: {when_card} ({_deg(warm.temp_c)}°)। {FEEL_FINE_HI}",
         title_en=f"Wait for warmth: walk after {warm.hour:02d}:00",
         detail_en=f"{lead_en} First hour ≥ {WARM_ENOUGH_C:g}°C is {warm.hour:02d}:00 ({warm.temp_c:.1f}°C).",
         walk_after_hour=warm.hour, temp_now_c=temp_now, temp_at_walk_c=warm.temp_c,

@@ -1,5 +1,7 @@
 # Threshold review: phone-call sheet
 
+> **Done 17 Dec 2026, 13:35 IST** with a 4th-year MBBS student (role only). Answers, quotes and the changes they led to are in [`user-research.md`](user-research.md) and [`rules.md`](rules.md).
+
 **For:** a call with someone who has medical training (a doctor, nurse or medical student).
 **Takes:** about 10 minutes. Read each line out, ask the question, and write the answer in the right-hand column.
 **Before you start, ask:** "Can I write down what you say and use it in our project? Can I name your role (for example 'MBBS student, 3rd year') but not your name?" If they say no, don't record anything.

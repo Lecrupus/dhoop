@@ -4,6 +4,16 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**14:05**: **Thresholds reviewed by a medical student** (4th-year MBBS, Mumbai; role only, consent on the recording). The user called; I transcribed the call with Amazon Transcribe in our account (en-IN, 4 min 42 s), then deleted the audio and the job. Answers and quotes: `docs/user-research.md`.
+- Agreed as is: 180/110 + 15 min rest; +25 above own normal; systolic < 90; pulse 50/120; 10/12 °C; walk +20 min and missed check-in timers.
+- Changed: cold sweat and sudden nausea → 112. **Dizziness alone is no longer 112:** new `R1B_STOP_WALK` (dizziness, fever, irregular-beat icon) = sit down, no walk, family told; 112 only with a red-flag symptom. Resting pulse 101–120 → yellow. Yellow cards: "only if you feel completely fine, otherwise skip today". Green cards: "feel unwell? don't go, press 🆘" (the reviewer's "false reassurance" risk). Symptom confirm wait 2 → 3 min.
+- Not changed, and why: 12–14 °C for frailer 75+ (we don't store age); "backup contact after 30 min" (every linked relative is already alerted at once). The reviewer's alert-fatigue warning points at a known gap: a silence alert keeps repeating to family even after he replies. Next to fix.
+- 110 tests (was 96). Deployed; live /api/try checked: pulse 108 → 🟡 R4, dizziness → 🔴 R1B_STOP_WALK.
+
+**13:32**: Hourly Bedrock check: still "Operation not allowed". AWS verification email replied "use Support"; Support not answered yet. Next: ask on the event Discord, file a written Support case; decide Plan B (teammate account for Bedrock only, or Rekognition as the reader, stated plainly) at 18:00.
+
+**12:32**: Hourly Bedrock check: still "Operation not allowed". Verification email drafted for the user; user is on AWS Support live chat.
+
 **12:10**: A9 recorded: AWS consoles in the user's Chrome, as three clips (`A9a` Step Functions graph of the A4 high-BP run: Route → RestBeforeRecheck → AskForRecheck → StillOutOfRange → AlertFamily ×2 → FamilyResponded; `A9b` the CloudWatch dashboard with every decision; `A9c` the DynamoDB reading item 184/102, red, rule R2_SEVERE_HIGH). The recorder now takes `-Process` and `-CropTop`, so the browser's address bar (it holds the account ID) and the account menu stay out of frame. A first take showed the address bar; it was deleted unwatched.
 - Honest gap on screen: every reading so far says `model_id: typed-by-user`, because Bedrock is still blocked and no photo has been sent yet. Once a real photo is read (Bedrock, or Rekognition until then), re-film A9b/A9c so the console shows the AI reader at work.
 

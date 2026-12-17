@@ -197,6 +197,14 @@ def test_symptom_button_is_an_emergency_even_without_a_reading(deps):
     assert deps.clients["sfn"].started[-1]["follow_up"] == "escalate_now"
 
 
+def test_dizzy_button_means_sit_down_and_family_not_112(deps):
+    onboard(deps)
+    assert bot.handle_update(tap(ELDER, "s_dizzy"), deps) == "decision:red"
+    assert "बैठ जाइए" in deps.tg.last(ELDER) and "🔴" in deps.tg.last(ELDER)
+    started = deps.clients["sfn"].started[-1]
+    assert started["follow_up"] == "escalate_now" and started["reason"] == "stop_walk"
+
+
 def test_typed_numbers_work_when_the_photo_fails(deps):
     onboard(deps)
     assert bot.handle_update(msg(ELDER, "126 80 70"), deps) == "decision:yellow"  # cold at 6 AM
@@ -250,8 +258,8 @@ def test_voice_note_with_symptom_asks_to_confirm_and_silence_would_alert_family(
     onboard(deps)
     _voice_deps(deps, "आज सुबह से सीने में दर्द है और साँस फूल रही है")
     assert bot.handle_update(msg(ELDER, voice={"file_id": "v1"}), deps) == "heard:chest_pain,breathless"
-    waiting = deps.clients["sfn"].started[-1]           # waits 2 min for his tap; silence -> family
-    assert waiting["follow_up"] == "confirm_symptom" and waiting["confirm_timeout_s"] == 120
+    waiting = deps.clients["sfn"].started[-1]           # waits 3 min for his tap; silence -> family
+    assert waiting["follow_up"] == "confirm_symptom" and waiting["confirm_timeout_s"] == 180
     assert "सीने में दर्द" in waiting["heard"]
     codes = [b[0][1] for b in deps.tg.buttons(ELDER)]
     assert codes == ["s_chest_pain", "s_breathless", "s_none"]

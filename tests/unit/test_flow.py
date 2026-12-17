@@ -63,6 +63,7 @@ def test_web_demo_tasks_update_the_demo_record(deps):
 
 @pytest.mark.parametrize("inp,expect", [
     ({"reason": "sos"}, "🆘 दबाया"),
+    ({"reason": "stop_walk", "symptom_hi": "बुखार"}, "बुखार। उन्हें बैठने"),
     ({"follow_up": "walk_watch", "walk_time_hi": "9:00"}, "9:00 बजे वॉक पर गए थे"),
     ({"follow_up": "missed_checkin"}, "BP चेक नहीं किया"),
     ({"follow_up": "confirm_symptom", "heard": "चक्कर आ रहा है"}, "चक्कर आ रहा है"),

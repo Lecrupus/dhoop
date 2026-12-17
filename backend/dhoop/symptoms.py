@@ -23,7 +23,11 @@ PHRASES = {
     "vision_loss": ["धुंधला", "दिखाई नहीं", "अंधेरा", "dhundhla"],
     "confusion": ["समझ नहीं आ", "उलझन", "होश नहीं"],
     "fainting": ["बेहोश", "behosh"],
+    "cold_sweat": ["ठंडा पसीना", "पसीना", "pasina", "paseena", "sweat"],
+    "nausea": ["जी मिचला", "मिचली", "उल्टी", "उलटी", "ulti", "vomit", "nausea", "ji michla"],
     "dizzy": ["चक्कर", "chakkar", "सिर घूम", "संतुलन", "गिर गया", "गिर गई"],
+    "fever": ["बुखार", "bukhar", "bukhaar", "fever", "ताप"],
+    "irregular_beat": ["अनियमित", "धड़कन", "धकधक", "धक-धक", "घबराहट", "dhadkan", "heartbeat", "palpitation"],
 }
 
 

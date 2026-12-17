@@ -355,7 +355,7 @@ def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str
             "recheck_wait_s": 20 if demo else 900,          # rest before re-measuring
             "recheck_timeout_s": 120 if demo else 1200,     # no new photo in time -> family
             "ack_timeout_s": 60 if demo else 900,           # family silent -> alert again
-            "confirm_timeout_s": 120,                       # heard a symptom, no answer -> family
+            "confirm_timeout_s": 180,                       # heard a symptom, no answer -> family (3 min: reviewer)
             "walk_timeout_s": (walk_minutes + 20) * 60,     # not back from the walk -> "are you OK?"
             "ok_timeout_s": 600,                            # no answer to "are you OK?" -> family
             "walk_at": walk_at, "temp_at_walk_c": dec.get("temp_at_walk_c"),
@@ -399,9 +399,10 @@ def _sfn_success(deps: Deps, token: str, output: dict):
 
 
 def _emergency(chat_id, key, prof, code: str, last: Optional[dict], deps: Deps) -> str:
-    """A warning symptom: no BP needed. Tell him to call 112 and alert family now."""
+    """A warning symptom: no BP needed. 112 + family now, or for a stop-walk symptom
+    (dizziness, fever, irregular-beat icon) sit down + family now."""
     dec = d.emergency([code]).to_dict()
-    deps.tg.send(chat_id, f"🚨 *{dec['title_hi']}*\n\n{dec['card_hi']}", md=True)
+    deps.tg.send(chat_id, f"{LEVEL_ICON[dec['level']]} *{dec['title_hi']}*\n\n{dec['card_hi']}", md=True)
     polly = deps.clients.get("polly")
     if polly is not None:
         from . import voice
@@ -411,11 +412,11 @@ def _emergency(chat_id, key, prof, code: str, last: Optional[dict], deps: Deps) 
         except Exception:
             pass
     pipeline.log("decision", channel="telegram", level=dec["level"], rule=dec["rule"], symptom=code)
-    _bump(deps, prof, {"level_emergency": 1})
+    _bump(deps, prof, {f"level_{dec['level']}": 1})
     rd = {"systolic": last["systolic"], "diastolic": last["diastolic"]} if last else {"systolic": "?", "diastolic": "?"}
     _release_pending(key, deps, "emergency")
-    _start_followup(key, dec, rd, pipeline.now_ist(), deps, prof=prof, reason="emergency", symptom_hi=d.SYMPTOMS[code])
-    return "decision:emergency"
+    _start_followup(key, dec, rd, pipeline.now_ist(), deps, prof=prof, reason="emergency" if dec["level"] == d.EMERGENCY else "stop_walk", symptom_hi=d.SYMPTOMS[code])
+    return f"decision:{dec['level']}"
 
 
 def _sos(chat_id, key, prof, deps: Deps) -> str:

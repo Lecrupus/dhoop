@@ -26,6 +26,7 @@ FAMILY_WHY = {
     "red": "का BP दोबारा भी सीमा से बाहर है ({reading})",
     "no_recheck": "का BP ज़्यादा था ({reading}) और 20 मिनट में दोबारा नापकर नहीं भेजा",
     "emergency": "ने ख़तरे वाली तकलीफ़ बताई है: {symptom}",
+    "stop_walk": "ने तकलीफ़ बताई है: {symptom}। उन्हें बैठने और आज वॉक न करने को कहा है",
     "sos": "ने 🆘 दबाया है: तबीयत ठीक नहीं",
     "symptom_silent": "ने तकलीफ़ बताई (\"{heard}\") और फिर जवाब नहीं दिया",
     "missed_checkin": "ने आज सुबह BP चेक नहीं किया, और \"क्या आप ठीक हैं?\" का जवाब भी नहीं दिया",
@@ -103,7 +104,7 @@ def family_message(inp: dict, rel: str, n: int) -> str:
     why = FAMILY_WHY[reason].format(reading=latest, symptom=inp.get("symptom_hi", ""),
                                     heard=inp.get("heard", ""), walk_time=inp.get("walk_time_hi", ""))
     again = f" (दोबारा याद दिला रही हूँ: {n + 1})" if n else ""
-    icon = "🟠" if reason in ("missed_checkin", "walk_silent") else "🔴"
+    icon = "🟠" if reason in ("missed_checkin", "walk_silent", "stop_walk") else "🔴"
     return (f"{icon} धूप अलर्ट{again}\n\n{rel} {why}। कृपया उन्हें अभी फ़ोन कीजिए।\n"
             "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।" + _tag(inp))
 
