@@ -315,9 +315,10 @@ def main():
             fc.append(f"[{cur}][{nin + k}:v]overlay=0:0:enable='between(t,{a:.2f},{b:.2f})'[o{k}]")
             cur = f"o{k}"
         fade = f",fade=t=out:st={s['dur'] - s['fade_out']:.3f}:d={s['fade_out']}" if s.get("fade_out") else ""
-        fc.append(f"[{cur}]format=yuv420p,trim=duration={s['dur']:.3f},setpts=PTS-STARTPTS{fade}[v]")
+        fc.append(f"[{cur}]scale=out_range=tv:out_color_matrix=bt709,format=yuv420p,trim=duration={s['dur']:.3f},setpts=PTS-STARTPTS{fade}[v]")
         run(FF, "-y", "-loglevel", "error", *ins, "-filter_complex", ";".join(fc), "-map", "[v]",
-            "-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", out)
+            "-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
+            "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out)
         print(f"  segment {s['id']:9s} {s['dur']:5.1f} s")
 
     lst = WORK / "segs.txt"; lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in segs))
