@@ -1,7 +1,8 @@
 # Records only the Telegram Desktop window to clips\<name>.webm (VP9, 15 fps) until clips\.stop exists.
 # Uses the ffmpeg that ships with Playwright, so nothing extra is installed.
 # Usage:  & .\tools\film\rec.ps1 A3-photo        (stop:  New-Item clips\.stop)
-param([Parameter(Mandatory = $true)][string]$Name, [int]$Fps = 15)
+param([Parameter(Mandatory = $true)][string]$Name, [int]$Fps = 15, [string]$Process = 'Telegram',
+      [int]$CropTop = 0)   # CropTop: pixels to cut from the top, e.g. a browser's tab strip and address bar
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
@@ -33,8 +34,11 @@ $stop = Join-Path $clips '.stop'; if (Test-Path $stop) { Remove-Item $stop }
 $out = Join-Path $clips "$Name.webm"
 $ffmpeg = Get-ChildItem (Join-Path $clips ".bin\ffmpeg.exe"), "$env:LOCALAPPDATA\ms-playwright\ffmpeg-*\ffmpeg-win64.exe", "$env:USERPROFILE\AppData\Local\ms-playwright\ffmpeg-*\ffmpeg-win64.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $ffmpeg) { throw "Playwright's ffmpeg not found: run 'npx playwright install ffmpeg'" }
-$tg = Get-Process Telegram | Select-Object -First 1
-$r = [RecWin]::Largest([uint32]$tg.Id)
+$r = New-Object RecWin+RECT; $area = 0
+foreach ($pr in Get-Process $Process) {      # browsers run many processes: take the largest window of any
+  $c = [RecWin]::Largest([uint32]$pr.Id); $a = [long]($c.R - $c.L) * ($c.B - $c.T)
+  if ($a -gt $area) { $area = $a; $r = $c } }
+$r.T += $CropTop
 $w = ($r.R - $r.L) - (($r.R - $r.L) % 2); $h = ($r.B - $r.T) - (($r.B - $r.T) % 2)
 
 # This ffmpeg build has no pipe input, so frames go to a temporary .mjpeg file and are encoded at the end.

@@ -16,7 +16,7 @@ Film the **elder's chat** and, for the alert clips, the **family phone** side by
 | A6 | Walk check-in, no reply | Type `124 80 70` → **don't touch** for 60 s → 40 s | Walk message with 🏠 लौट आया → "क्या आप ठीक हैं?" → family: "वॉक पर गए थे और अब तक लौटकर नहीं बताया" | 25 s (cut the waiting) |
 | A7 | Missed check-in | Claude triggers the 45-min check from AWS → tap 👍 मैं ठीक हूँ | "आज सुबह BP चेक नहीं हुआ… क्या आप ठीक हैं?" → "धन्यवाद" | 10 s |
 | A8 | Dizzy voice note | Hold the mic: "मुझे चक्कर आ रहा है" → don't tap for 30 s | "मैंने सुना: …" with symptom buttons → family alerted | 20 s |
-| A9 | Consoles (laptop) | Claude opens them | Step Functions graph of the A6 run (OnTheWalk → AskAreYouOk → AlertFamily), the CloudWatch decision log line, the DynamoDB reading | 20 s |
+| A9 | Consoles (laptop) | Claude opens them | Step Functions graph of the A4 run (re-check → still high → family), the CloudWatch decisions table, the DynamoDB reading. Recorded as A9a/A9b/A9c with the address bar cropped out. Re-film b/c after the first photo reading | 20 s |
 
 **Honest limits to keep in mind:** the "wait for the sun" 🟡 needs a cold morning, so film it before about 8 AM, or use the judge page's "simulate 6 AM". Walk suggestions stop after 4 PM, so film A6 before 16:00.
 

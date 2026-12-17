@@ -4,6 +4,9 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Thu 17 Dec 2026
 
+**12:10**: A9 recorded: AWS consoles in the user's Chrome, as three clips (`A9a` Step Functions graph of the A4 high-BP run: Route → RestBeforeRecheck → AskForRecheck → StillOutOfRange → AlertFamily ×2 → FamilyResponded; `A9b` the CloudWatch dashboard with every decision; `A9c` the DynamoDB reading item 184/102, red, rule R2_SEVERE_HIGH). The recorder now takes `-Process` and `-CropTop`, so the browser's address bar (it holds the account ID) and the account menu stay out of frame. A first take showed the address bar; it was deleted unwatched.
+- Honest gap on screen: every reading so far says `model_id: typed-by-user`, because Bedrock is still blocked and no photo has been sent yet. Once a real photo is read (Bedrock, or Rekognition until then), re-film A9b/A9c so the console shows the AI reader at work.
+
 **12:00**: All 8 feature clips recorded (A1–A8, `clips/`, not in git). Family alerts for filming now go to the user's own account (teammate unlinked from the test profile; the last running test alert was stopped).
 - **Bug found while filming, fixed:** the daily missed-check-in guard (NudgeFn) had no `STATE_MACHINE_ARN` and no `states:StartExecution`, so in production it would have silently done nothing every morning. Fixed in the template; added `tests/unit/test_template.py` so every function that starts follow-ups is checked; `_start_followup` now logs `followup_not_started` instead of failing silently.
 - New: typed Hinglish symptoms ("mujhe chakkar aa rhe hai") get the same confirm-or-family flow as voice notes.
