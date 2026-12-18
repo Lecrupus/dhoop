@@ -328,11 +328,7 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
         _sfn_success(deps, recheck_token, {"level": dec["level"], "reading": f"{rd['systolic']}/{rd['diastolic']}"})
     elif dec["follow_up"] in ("recheck_15m", "escalate_now"):
         _release_pending(key, deps, "new_reading")
-        extra = {}
-        if dec["rule"].startswith("R1"):        # a symptom, or the machine's irregular-beat icon
-            extra = {"reason": "emergency" if dec["level"] == d.EMERGENCY else "stop_walk",
-                     "symptom_hi": ", ".join(d.SYMPTOMS[c] for c in res.get("symptoms", []))}
-        _start_followup(key, dec, rd, now, deps, prof=prof, **extra)
+        _start_followup(key, dec, rd, now, deps, prof=prof, **alert_cause(dec, res.get("symptoms", [])))
     elif dec["level"] in (d.GREEN, d.YELLOW) and dec["walk_after_hour"] is not None and (
             4 <= now.hour < 12 or prof.get("demo_speed")):
         walk = True
@@ -384,6 +380,15 @@ def stats_group(prof: Optional[dict]) -> str:
 
 def _bump(deps: Deps, prof: Optional[dict], counters: dict):
     deps.store.bump(counters, sk=stats_group(prof))
+
+
+def alert_cause(dec: dict, symptoms) -> dict:
+    """Why the family is being told, when it is a symptom (or the machine's irregular-beat icon)
+    and not the BP itself. The website and the bot both use this, so they say the same thing."""
+    if not dec["rule"].startswith("R1"):
+        return {}
+    return {"reason": "emergency" if dec["level"] == d.EMERGENCY else "stop_walk",
+            "symptom_hi": ", ".join(d.SYMPTOMS[c] for c in symptoms)}
 
 
 def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str,

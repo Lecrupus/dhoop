@@ -22,6 +22,7 @@ PULSE_LOW = 50            # pulse < 50
 PULSE_HIGH = 120          # pulse > 120
 PULSE_FAST = 100          # resting pulse > 100: yellow (medical reviewer, 17 Dec)
 ABOVE_OWN_NORMAL = 25     # systolic this far above his own normal
+NEAR_SYS, NEAR_DIA = 150, 95   # still green, but say out loud that it is close to 160/100
 COLD_NOW_C = 10.0         # below this now: wait for the sun
 WARM_ENOUGH_C = 12.0      # first hour at or above this is the walk window
 LAST_WALK_HOUR = 16       # don't suggest a walk at or after 16:00
@@ -52,6 +53,12 @@ STOP_WALK = {
     "irregular_beat": "BP मशीन पर अनियमित धड़कन का निशान",
 }
 SYMPTOMS = {**CALL_112, **STOP_WALK}
+SYMPTOMS_EN = {
+    "chest_pain": "chest pain or pressure", "breathless": "breathlessness", "one_side_weak": "weakness on one side",
+    "slurred_speech": "slurred speech", "severe_headache": "sudden severe headache", "vision_loss": "sudden vision loss",
+    "confusion": "confusion", "fainting": "fainting", "cold_sweat": "sudden cold sweat", "nausea": "sudden nausea or vomiting",
+    "dizzy": "dizziness", "fever": "fever", "irregular_beat": "the machine's irregular-heartbeat icon",
+}
 
 GREEN, YELLOW, RED, EMERGENCY = "green", "yellow", "red", "emergency"
 DISCLAIMER_HI = "धूप डॉक्टर नहीं है।"
@@ -235,13 +242,17 @@ def decide(reading: Reading,
             detail_en=f"BP {bp_text} is in range, but it is after {LAST_WALK_HOUR}:00, when Dhoop never suggests an outdoor walk.",
             temp_now_c=temp_now, rules_checked=checked)
     temp_words = f" अभी बाहर {_deg(temp_now)} डिग्री है।" if temp_now is not None else ""
+    near = reading.systolic >= NEAR_SYS or reading.diastolic >= NEAR_DIA
+    near_hi = f" BP {HIGH_SYS}/{HIGH_DIA} की सीमा के पास है, इसलिए आज धीरे चलिए।" if near else ""
+    near_say = " BP ज़्यादा वाली सीमा के पास है, इसलिए आज धीरे चलिए।" if near else ""
+    near_en = f" Close to the {HIGH_SYS}/{HIGH_DIA} limit, so walk gently." if near else ""
     return Decision(
         level=GREEN, rule="R6_WALK_NOW",
         title_hi="अभी वॉक पर जा सकते हैं",
-        speech_hi=f"{_bp_speech(reading)}{temp_words} आप अभी वॉक पर जा सकते हैं। टोपी, मफ़लर और गरम कपड़े पहनकर जाइए। तबीयत ठीक न लगे, तो मत जाइए।",
-        card_hi=f"BP {bp_text}{pulse_text}।{temp_words} टोपी, मफ़लर, गरम कपड़े पहनकर जाइए। {UNWELL_HI}",
+        speech_hi=f"{_bp_speech(reading)}{near_say}{temp_words} आप अभी वॉक पर जा सकते हैं। टोपी, मफ़लर और गरम कपड़े पहनकर जाइए। तबीयत ठीक न लगे, तो मत जाइए।",
+        card_hi=f"BP {bp_text}{pulse_text}।{near_hi}{temp_words} टोपी, मफ़लर, गरम कपड़े पहनकर जाइए। {UNWELL_HI}",
         title_en="OK to walk now",
-        detail_en=f"BP {bp_text} below {HIGH_SYS}/{HIGH_DIA}; now {temp_now if temp_now is not None else '?'}°C ≥ {COLD_NOW_C:g}°C.",
+        detail_en=f"BP {bp_text} below {HIGH_SYS}/{HIGH_DIA}; now {temp_now if temp_now is not None else '?'}°C ≥ {COLD_NOW_C:g}°C.{near_en}",
         walk_after_hour=now_hour, temp_now_c=temp_now, temp_at_walk_c=temp_now,
         rules_checked=checked)
 
@@ -249,6 +260,7 @@ def decide(reading: Reading,
 # --- helpers -----------------------------------------------------------------
 
 UNWELL_HI = "तबीयत ठीक न लगे तो मत जाइए, 🆘 दबाइए।"
+UNWELL_WEB_HI = "तबीयत ठीक न लगे तो मत जाइए, घर में किसी को बताइए।"
 FEEL_FINE_HI = "पूरी तरह ठीक लगे तभी जाइए, वरना आज वॉक छोड़ दीजिए।"
 
 
@@ -258,7 +270,7 @@ def emergency(symptoms: Sequence[str], checked: Optional[list] = None) -> Decisi
     A CALL_112 symptom means call 112 and alert family. A STOP_WALK symptom alone (dizziness,
     fever, the machine's irregular-beat icon) means sit down, no walk, family told: not 112."""
     named = [SYMPTOMS[s] for s in symptoms if s in SYMPTOMS]
-    known = [s for s in symptoms if s in SYMPTOMS]
+    known = [SYMPTOMS_EN[s] for s in symptoms if s in SYMPTOMS]
     if not any(s in CALL_112 for s in symptoms):
         return Decision(
             level=RED, rule="R1B_STOP_WALK",
@@ -268,7 +280,7 @@ def emergency(symptoms: Sequence[str], checked: Optional[list] = None) -> Decisi
             card_hi=f"तकलीफ़: {', '.join(named)}। बैठ जाइए, आज वॉक नहीं। परिवार को बताया जा रहा है। "
                     "सीने में दर्द, साँस फूलना, ठंडा पसीना या उल्टी हो तो 112।",
             title_en="Sit down, no walk today",
-            detail_en=f"Stop-walk symptom reported ({', '.join(known)}), no 112 symptom. Family alerted.",
+            detail_en=f"Reported: {', '.join(known)}. Not a 112 sign on its own. Family alerted.",
             follow_up="escalate_now", escalate_family=True, rules_checked=checked or ["R1_SYMPTOMS"])
     return Decision(
         level=EMERGENCY, rule="R1_SYMPTOMS",
@@ -276,7 +288,7 @@ def emergency(symptoms: Sequence[str], checked: Optional[list] = None) -> Decisi
         speech_hi="अभी 112 पर कॉल कीजिए। वॉक पर मत जाइए। मैं आपके परिवार को भी बता रही हूँ।",
         card_hi=f"तकलीफ़: {', '.join(named)}। अभी 112 पर कॉल कीजिए। परिवार को बताया जा रहा है।",
         title_en="Call 112 now",
-        detail_en=f"Warning symptom reported ({', '.join(known)}). Family alerted at once.",
+        detail_en=f"Reported: {', '.join(known)}. Family alerted at once.",
         follow_up="escalate_now", escalate_family=True, rules_checked=checked or ["R1_SYMPTOMS"])
 
 

@@ -36,6 +36,15 @@ FAMILY_WHY = {
 }
 
 
+# A warning symptom: the relative must hear "112" too, not only "phone him".
+CALL_HIM = "कृपया उन्हें अभी फ़ोन कीजिए।"
+FAMILY_DO = {
+    "emergency": "मैंने उन्हें 112 पर कॉल करने को कहा है। उन्हें अभी फ़ोन कीजिए, और 112 पर कॉल न हुआ हो तो आप ख़ुद 112 पर कॉल कीजिए।",
+    "sos": CALL_HIM + " सीने में दर्द या साँस फूले, या फ़ोन न उठे, तो 112 पर कॉल कीजिए।",
+    "symptom_silent": CALL_HIM + " फ़ोन न उठे तो 112 पर कॉल कीजिए।",
+}
+
+
 def handle(event: dict, deps: Deps) -> dict:
     action = event["action"]
     inp = event.get("input") or {}
@@ -121,7 +130,7 @@ def family_message(inp: dict, rel: str, n: int) -> str:
                                     heard=inp.get("heard", ""), walk_time=inp.get("walk_time_hi", ""))
     again = f" (दोबारा याद दिला रही हूँ: {n + 1})" if n else ""
     icon = "🟠" if reason in ("missed_checkin", "walk_silent", "stop_walk", "unreachable") else "🔴"
-    return (f"{icon} धूप अलर्ट{again}\n\n{rel} {why}। कृपया उन्हें अभी फ़ोन कीजिए।\n"
+    return (f"{icon} धूप अलर्ट{again}\n\n{rel} {why}। {FAMILY_DO.get(reason, CALL_HIM)}\n"
             "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।" + _tag(inp))
 
 

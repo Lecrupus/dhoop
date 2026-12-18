@@ -290,7 +290,7 @@ if (S.name === "tally") {
   const T = [
     [D.photos_exact, `/ ${D.photos_total}`, "real BP photos read exactly", "Amazon Bedrock, team members' machines", "t1", 0, ""],
     [D.syn_ok, `/ ${D.syn_n}`, "drawn test screens read exactly", `none wrong, 1 asked again. Plain OCR: ${D.ocr_ok}`, "t4", 0, ""],
-    [D.tests, "", "automated tests passing", "unit tests, plus 14 browser checks on the live URL", "t2", 0, ""],
+    [D.tests, "", "automated tests passing", "unit tests, plus 16 browser checks on the live URL", "t2", 0, ""],
     [D.gain, "°C", "warmer walk, Friday's forecast", `${D.usual.toFixed(1)}° at 6:00 → ${D.walk.toFixed(1)}° after ${D.walkH}:00, Patna`, "t3", 1, "warm"],
   ];
   document.getElementById("tally-grid").innerHTML = T.map(([v, suf, p, s, cue, dec, cls], i) =>

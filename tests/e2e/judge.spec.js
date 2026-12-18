@@ -29,6 +29,7 @@ test("a very high reading escalates through Step Functions until the family taps
   await page.getByRole("button", { name: /186\/104/ }).click();
   await expect(page.locator("#card")).toHaveAttribute("data-level", "red", { timeout: 30_000 });
   await expect(page.locator("#escalate")).toBeVisible();
+  await expect(page.locator("#pull")).toContainText("re-check", { timeout: 45_000 });   // never hidden below the fold
   const stillHigh = page.getByRole("button", { name: /184\/102/ });
   await expect(stillHigh).toBeVisible({ timeout: 45_000 });     // after the 20 s demo rest
   await stillHigh.click();
@@ -70,4 +71,20 @@ test("bad requests get clear answers, and strangers are not counted as real elde
   expect((await request.get("/nope.png")).status()).toBe(404);
   expect((await request.head("/")).status()).toBe(200);
   expect(await (await request.get("/api/stats")).json()).toHaveProperty("visitors");
+});
+
+test("chest pain: a 112 call link, and the family alert names the symptom, not the BP", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#chest").check();
+  await page.getByRole("button", { name: /132\/84/ }).click();
+  await expect(page.locator("#card")).toHaveAttribute("data-level", "emergency", { timeout: 30_000 });
+  await expect(page.locator("#next a")).toHaveAttribute("href", "tel:112");
+  await expect(page.locator("#chest")).not.toBeChecked();
+  const alert = page.locator("#phone-text");
+  await expect(alert).toContainText("सीने में दर्द", { timeout: 30_000 });
+  await expect(alert).toContainText("112");
+  await expect(alert).not.toContainText("132/84");
+  await page.locator("#pull-btn").click();                     // the bar leads to the alert
+  await page.locator("#ack").click();
+  await expect(page.locator("#esc-done")).toContainText("Family tapped", { timeout: 30_000 });
 });

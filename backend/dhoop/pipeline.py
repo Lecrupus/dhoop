@@ -70,7 +70,9 @@ def run_check(*, image: Optional[bytes] = None, typed: Optional[tuple] = None,
                        symptoms=symptoms, own_normal_systolic=own_normal, is_recheck=is_recheck)
     except d.ImplausibleReading as e:
         log("implausible", channel=channel, error=str(e), reading=read.to_dict())
-        return {"ok": False, "problem": "unreadable", "retake_hi": reader.retake_message(None),
+        bad_typed = typed is not None      # no photo was involved, so don't ask for a new one
+        return {"ok": False, "problem": "typed_implausible" if bad_typed else "unreadable",
+                "retake_hi": "ये नंबर BP मशीन के नहीं लगते। मशीन देखकर दोबारा लिखिए।" if bad_typed else reader.retake_message(None),
                 "reading": read.to_dict(), "trail": trail}
     trail.append({"service": "AWS Lambda", "verb": "decides (rules, not AI)", "rule": dec.rule,
                   "level": dec.level, "rules_checked": dec.rules_checked})

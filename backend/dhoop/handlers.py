@@ -14,6 +14,7 @@ import boto3
 from botocore.config import Config
 
 from . import bot, flow, pipeline, voice
+from .decide import UNWELL_HI, UNWELL_WEB_HI
 from .store import Store
 from .tg import Telegram
 
@@ -220,6 +221,8 @@ def _check_from_body(body: dict, ip: str, deps: bot.Deps, is_recheck: bool = Fal
         res["audio_b64"] = base64.b64encode(res.pop("audio")).decode()
     else:
         res.pop("audio", None)
+    if res.get("decision"):       # the 🆘 button lives in the Telegram bot, not on this page
+        res["decision"]["card_hi"] = res["decision"]["card_hi"].replace(UNWELL_HI, UNWELL_WEB_HI)
     res["now"] = now.isoformat()
     res["simulated_time"] = sim_hour is not None
     return res
@@ -233,7 +236,8 @@ def _try(body: dict, ip: str, deps: bot.Deps) -> dict:
     if res["ok"] and dec and dec["follow_up"] in ("recheck_15m", "escalate_now") and deps.cfg.get("state_machine_arn"):
         demo_id = secrets.token_urlsafe(9)
         payload = bot.followup_payload(f"demo-{demo_id}", dec, res["reading"], pipeline.now_ist(),
-                                       channel="web", demo_id=demo_id)
+                                       channel="web", demo_id=demo_id,
+                                       **bot.alert_cause(dec, res.get("symptoms", [])))
         deps.store.put_demo(demo_id, {"state": "started", "level": dec["level"], "reading": payload["reading"]})
         ex = deps.clients["sfn"].start_execution(stateMachineArn=deps.cfg["state_machine_arn"],
                                                  name=f"demo-{demo_id}", input=json.dumps(payload))

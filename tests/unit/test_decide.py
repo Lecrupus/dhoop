@@ -205,3 +205,9 @@ NIGHT_WARM = [HourTemp(h, t) for h, t in [(0, 12.4), (1, 12.2), (2, 12.0), (3, 1
 def test_never_walk_now_at_night_even_if_the_night_is_mild(bp):
     d = decide(bp, datetime(2026, 12, 18, 0, 10), NIGHT_WARM)    # 12.4 °C at midnight
     assert d.level == YELLOW and d.walk_after_hour == 8, (d.rule, d.walk_after_hour)
+
+
+@pytest.mark.parametrize("bp,near", [((159, 99), True), ((150, 80), True), ((140, 95), True), ((149, 94), False), ((132, 84), False)])
+def test_green_says_so_when_the_bp_is_close_to_the_limit(bp, near):
+    d = decide(Reading(*bp, 72), AT_6, MILD)
+    assert d.level == "green" and ("160/100 की सीमा के पास" in d.card_hi) == near and ("Close to" in d.detail_en) == near

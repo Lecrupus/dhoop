@@ -107,6 +107,7 @@ $("#fix-btn").addEventListener("click", () => {
   const rd = lastResult?.reading || {};
   const box = $("#type-box"), f = $("#typed-form");
   box.open = true;
+  if ((lastResult?.symptoms || []).includes("chest_pain")) $("#chest").checked = true;   // correcting a number must not drop the symptom
   f.elements.s.value = rd.systolic ?? ""; f.elements.d.value = rd.diastolic ?? ""; f.elements.p.value = rd.pulse ?? "";
   box.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
   f.elements.s.focus({ preventScroll: true });
@@ -115,6 +116,7 @@ $("#fix-btn").addEventListener("click", () => {
 // ---------- check ----------
 async function check(input, btn, { source } = {}) {
   clearInterval(demoTimer);
+  pull(null);
   $("#escalate").hidden = true;
   const res = $("#result"), card = $("#card");
   res.hidden = false;
@@ -123,6 +125,7 @@ async function check(input, btn, { source } = {}) {
   $("#card-title").textContent = ""; $("#level-tag").textContent = ""; $("#card-hi").textContent = ""; $("#card-en").textContent = "";
   $("#next").hidden = true; $("#readings").hidden = true; $("#readings").classList.remove("show", "pending");
   $("#strip").innerHTML = ""; $("#gain").textContent = ""; $("#strip-note").textContent = "";
+  $("#forecast").hidden = true;      // shown again only with a real answer
   setLevelIcon("i-sun");
   const prev = $("#preview"), rds = $("#readings");
   rds.classList.remove("pending");
@@ -142,6 +145,7 @@ async function check(input, btn, { source } = {}) {
     const body = { ...input, city: $("#city").value, sim_hour: SIM_HOUR, symptoms: $("#chest").checked ? ["chest_pain"] : [] };
     const r = await api("/api/try", body);
     lastResult = r;
+    $("#chest").checked = false;      // it belonged to this check, not the next one
     render(r);
     playAudio(r);
     if (r.demo_id) startDemo(r.demo_id, r.decision.level);
@@ -177,15 +181,35 @@ const LEVEL = {
 };
 function setLevelIcon(id) { $("#level-icon").innerHTML = `<svg><use href="#${id}"/></svg>`; }
 
+const PROBLEM = {      // the reader's reasons, in words
+  not_a_bp_screen: "this does not look like a BP machine's screen", readings_differ: "two readings of the photo gave different numbers",
+  no_reading_shown: "no numbers are showing on the screen", blurry: "the photo is blurry", glare: "there is glare on the screen",
+  cut_off: "part of the screen is cut off", unreadable: "the numbers are not clear",
+};
+const problemText = p => PROBLEM[p] || PROBLEM.unreadable;
+// In a warning, 112 is a call link. Never when it is a BP number such as 186/112.
+const callable = text => esc(text).replace(/(?<![\/\d])112(?![\/\d])/g, '<a href="tel:112">112</a>');
+
 function render(r) {
   const card = $("#card");
+  if (!r.ok && r.problem === "typed_implausible") {
+    card.dataset.level = "unreadable";
+    setLevelIcon("i-alert");
+    $("#level-tag").textContent = "Check the numbers";
+    $("#card-title").textContent = "नंबर दोबारा देखिए";
+    $("#card-hi").textContent = r.retake_hi;
+    $("#card-en").textContent = `${r.reading.systolic}/${r.reading.diastolic} is not a reading a home BP machine can show, so nothing was decided. Please type the numbers again.`;
+    $("#next").hidden = true; $("#readings").hidden = true;
+    renderFlow(r); renderTrail(r);
+    return;
+  }
   if (!r.ok) {
     card.dataset.level = "unreadable";
     setLevelIcon(LEVEL.unreadable.icon);
     $("#level-tag").textContent = LEVEL.unreadable.tag;
     $("#card-title").textContent = "नई फ़ोटो भेजिए";
     $("#card-hi").textContent = r.retake_hi || "स्क्रीन साफ़ नहीं दिखी। रोशनी में सीधे ऊपर से फ़ोटो लीजिए।";
-    $("#card-en").textContent = `The reader was not sure (${r.problem || "unreadable"}), so nothing was guessed. Retake the photo or type the numbers.`;
+    $("#card-en").textContent = `Not read: ${problemText(r.problem)}. Nothing was guessed. Retake the photo or type the numbers.`;
     $("#next").hidden = false; $("#next").innerHTML = `${icon("i-retake")} फ़ोटो दोबारा लीजिए, या नंबर लिखिए`;
     $("#readings").hidden = true;
     renderFlow(r);
@@ -197,10 +221,10 @@ function render(r) {
   setLevelIcon(L.icon);
   $("#level-tag").textContent = L.tag;
   $("#card-title").textContent = d.title_hi;
-  $("#card-hi").textContent = d.card_hi;
+  if (d.level === "red" || d.level === "emergency") $("#card-hi").innerHTML = callable(d.card_hi); else $("#card-hi").textContent = d.card_hi;
   $("#card-en").textContent = `${d.title_en}. ${d.detail_en}`;
   const nx = nextAction(d);
-  $("#next").hidden = !nx; if (nx) $("#next").innerHTML = `${icon(nx.icon)} ${esc(nx.text)}`;
+  $("#next").hidden = !nx; if (nx) $("#next").innerHTML = nx.tel ? `<a href="tel:${nx.tel}">${icon(nx.icon)} <span>${esc(nx.text)}<small lang="en">Tap to call ${nx.tel}</small></span></a>` : `${icon(nx.icon)} ${esc(nx.text)}`;
 
   $("#r-s").textContent = rd.systolic; $("#r-d").textContent = rd.diastolic; $("#r-p").textContent = rd.pulse ?? "–";
   const via = { bedrock: "फ़ोटो से पढ़ा गया (Amazon Bedrock). AI की रीडिंग है, एक बार मिलाइए।", rekognition: "फ़ोटो से पढ़ा गया (Amazon Rekognition). एक बार मिलाइए।", typed: "लिखे हुए नंबर" }[rd.path] || rd.path;
@@ -211,6 +235,7 @@ function render(r) {
   requestAnimationFrame(() => $("#readings").classList.add("show"));
 
   postmark(r);
+  $("#forecast").hidden = false;
   renderStrip(r);
   renderFlow(r);
   renderTrail(r);
@@ -221,7 +246,7 @@ function nextAction(d) {
   if (d.level === "yellow") return d.walk_after_hour != null
     ? { icon: "i-sun", text: `वॉक: ${d.walk_after_hour}:00 बजे के बाद · ${deg(d.temp_at_walk_c)}` }
     : { icon: "i-rest", text: "आज बाहर वॉक मत कीजिए" };
-  if (d.level === "emergency") return { icon: "i-alert", text: "अभी 112 पर फ़ोन कीजिए" };
+  if (d.level === "emergency") return { icon: "i-call", text: "अभी 112 पर फ़ोन कीजिए", tel: "112" };
   if (d.follow_up === "recheck_15m") return { icon: "i-rest", text: "15 मिनट आराम, फिर दोबारा नापिए" };
   if (d.follow_up === "escalate_now") return { icon: "i-rest", text: "बैठ जाइए। परिवार को ख़बर दी जा रही है" };
   return { icon: "i-rest", text: "आज बाहर वॉक नहीं" };
@@ -240,9 +265,15 @@ function postmark(r) {
 }
 
 // ---------- voice ----------
+function showPlaying(on) {      // the button always says what a tap will do
+  $("#play").classList.toggle("playing", on);
+  $("#play-icon").setAttribute("href", on ? "#i-stop" : "#i-play");
+  $("#play-hi").textContent = on ? "रोकिए" : "सुनिए";
+  $("#play-en").textContent = on ? "Stop" : "Hear it in Hindi";
+}
 function resetVoice() {
   const a = $("#audio"); a.pause(); a.removeAttribute("src"); $("#voice").hidden = true;
-  $("#play").disabled = true; $("#play").classList.remove("playing");
+  $("#play").disabled = true; showPlaying(false);
   $("#voice-state").textContent = "";
 }
 function playAudio(r) {
@@ -255,18 +286,17 @@ function playAudio(r) {
   $("#voice").hidden = false; $("#play").hidden = false;
   a.src = "data:audio/mpeg;base64," + r.audio_b64;
   $("#play").disabled = false;
-  a.play().then(() => { $("#voice-state").textContent = "बोल रही हूँ…"; })
-    .catch(() => { $("#voice-state").textContent = "सुनने के लिए बटन दबाइए।"; });
+  a.play().catch(() => { $("#voice-state").textContent = "सुनने के लिए बटन दबाइए।"; });
 }
 $("#play").addEventListener("click", () => {
   const a = $("#audio");
   if (!a.src) return;
-  if (!a.paused) { a.pause(); return; }
+  if (!a.paused) { a.pause(); $("#voice-state").textContent = "रुक गई। शुरू से सुनने के लिए बटन दबाइए।"; return; }
   a.currentTime = 0;
   a.play().catch(() => { $("#voice-state").textContent = "आवाज़ नहीं चल पाई। ऊपर लिखा हुआ पढ़िए।"; });
 });
-$("#audio").addEventListener("play", () => $("#play").classList.add("playing"));
-["pause", "ended"].forEach(ev => $("#audio").addEventListener(ev, () => { $("#play").classList.remove("playing"); if (ev === "ended") $("#voice-state").textContent = "दोबारा सुनने के लिए बटन दबाइए।"; }));
+$("#audio").addEventListener("play", () => { showPlaying(true); $("#voice-state").textContent = "बोल रही हूँ…"; });
+["pause", "ended"].forEach(ev => $("#audio").addEventListener(ev, () => { showPlaying(false); if (ev === "ended") $("#voice-state").textContent = "दोबारा सुनने के लिए बटन दबाइए।"; }));
 $("#audio").addEventListener("error", () => { if ($("#audio").getAttribute("src")) { $("#play").hidden = true; $("#voice-state").textContent = "आवाज़ नहीं चल पाई। ऊपर लिखा हुआ पढ़िए।"; } });
 
 // ---------- the morning strip: one honest scale ----------
@@ -339,9 +369,9 @@ function renderFlow(r) {
   const set = (id, text) => { const el = $(id); if (el) el.innerHTML = text; };
   const bed = find("Amazon Bedrock"), rek = find("Amazon Rekognition"), met = find("Open-Meteo (not AWS)"), lam = find("AWS Lambda"), pol = find("Amazon Polly"), sfn = find("AWS Step Functions");
   const lit = new Set(["Amazon DynamoDB"]), skip = new Set();
-  if (bed) { lit.add("Amazon Bedrock"); set("#f-bedrock", [bed.model_id && `<code>${esc(bed.model_id)}</code>`, bed.reads > 1 && `read ${bed.reads} times, must match`, bed.latency_ms != null && `${bed.latency_ms} ms`, bed.ok === false && `not confident: ${esc(bed.problem || "")}`].filter(Boolean).join(" · ")); }
+  if (bed) { lit.add("Amazon Bedrock"); set("#f-bedrock", [bed.model_id && `<code>${esc(bed.model_id)}</code>`, bed.reads > 1 && `read ${bed.reads} times, must match`, bed.latency_ms != null && `${bed.latency_ms} ms`, bed.ok === false && `not read: ${esc(problemText(bed.problem))}`].filter(Boolean).join(" · ")); }
   else { skip.add("Amazon Bedrock"); set("#f-bedrock", r.reading?.path === "typed" ? "skipped: the numbers were typed" : "not used"); }
-  if (rek) { lit.add("Amazon Rekognition"); set("#f-rekognition", [rek.latency_ms != null && `${rek.latency_ms} ms`, rek.ok === false && `not used: ${esc(rek.problem || "")}`].filter(Boolean).join(" · ") || "ran"); }
+  if (rek) { lit.add("Amazon Rekognition"); set("#f-rekognition", [rek.latency_ms != null && `${rek.latency_ms} ms`, rek.ok === false && `not used: ${esc(problemText(rek.problem))}`].filter(Boolean).join(" · ") || "ran"); }
   else { skip.add("Amazon Rekognition"); set("#f-rekognition", "not needed this time"); }
   if (met) { lit.add("Open-Meteo (not AWS)"); set("#f-meteo", met.ok === false ? `<span class="err">unavailable</span>` : `${met.latency_ms} ms`); }
   if (lam) { lit.add("AWS Lambda"); set("#f-lambda", `<code>${esc(lam.rule)}</code> → ${esc(lam.level)}`); }
@@ -359,7 +389,7 @@ function renderTrail(r) {
     const bits = [s.model_id && `<code>${esc(s.model_id)}</code>`, s.latency_ms != null && `${s.latency_ms} ms`,
       s.confidence != null && `model's own confidence ${Math.round(s.confidence * 100)}% (not a measured accuracy)`, s.rule && `<code>${esc(s.rule)}</code> → ${esc(s.level)}`,
       s.voice && esc(s.voice), s.execution && `<code>${esc(s.execution)}</code>`, s.error && `<span class="err">${esc(String(s.error).split(":")[0])}</span>`,
-      s.ok === false && !s.error && `not confident: ${esc(s.problem || "")}`].filter(Boolean).join(" · ");
+      s.ok === false && !s.error && `not read: ${esc(problemText(s.problem))}`].filter(Boolean).join(" · ");
     return `<li><b>${esc(s.service)}</b> ${esc(s.verb)}${bits ? " · " + bits : ""}</li>`;
   }).join("");
   const rc = r.decision?.rules_checked;
@@ -382,6 +412,25 @@ const STEP = {
 const PLAN = ["Route", "RestBeforeRecheck", "AskForRecheck", "StillOutOfRange", "AlertFamily", "FamilyResponded", "Done"];
 const PLAN_NOW = ["Route", "AlertFamily", "FamilyResponded", "Done"];
 const hhmmss = iso => { try { return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }); } catch (e) { return ""; } };
+
+// When the run needs a tap that is off screen, a bar at the bottom says so and takes you there.
+let pullTo = null, pullSees = null;
+function pull(target, hi, en, act) {
+  if (target === pullTo) return;
+  pullSees?.disconnect(); pullSees = null; pullTo = target;
+  const bar = $("#pull");
+  bar.hidden = true;
+  if (!target) return;
+  $("#pull-hi").textContent = hi; $("#pull-en").textContent = en;
+  bar.classList.toggle("act", !!act);
+  pullSees = new IntersectionObserver(([e]) => { bar.hidden = e.isIntersecting && e.intersectionRatio >= .6; }, { threshold: [0, .6, 1] });
+  pullSees.observe(target);
+}
+$("#pull-btn").addEventListener("click", () => {
+  if (!pullTo) return;
+  pullTo.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+  pullTo.querySelector("button")?.focus({ preventScroll: true });
+});
 
 function showEscError(msg) { const el = $("#esc-done"); el.hidden = false; el.className = "esc-done bad"; el.textContent = msg; }
 
@@ -412,9 +461,17 @@ function startDemo(id, level) {
     $("#states").innerHTML = rows.join("");
     $("#recheck").hidden = s.state !== "waiting_recheck";
     $("#phone").hidden = s.state !== "family_alerted";
-    $("#phone-bp").textContent = s.reading || "";
+    if (s.family_text && $("#phone-text").dataset.raw !== s.family_text) {     // the alert the server really wrote
+      const [head, ...rest] = s.family_text.split("\n\n");
+      $("#phone-text").dataset.raw = s.family_text;
+      $("#phone-text").innerHTML = `<b>${esc(head)}</b>\n${callable(rest.join("\n\n"))}`;
+    }
+    if (s.state === "waiting_recheck") pull($("#recheck"), "अब दोबारा BP भेजिए", "Dhoop is waiting for the re-check", true);
+    else if (s.state === "family_alerted") pull($("#phone"), "बेटे के फ़ोन पर अलर्ट पहुँचा", "See the alert on the son's phone", true);
+    else if (!finished && s.state === "started") pull($("#esc-h"), "धूप आगे क्या कर रही है, देखिए", level === "red" ? "Live run: rest 20 s, then a re-check" : "Live run: alerting the family");
     if (["acked", "settled", "no_answer"].includes(s.state) || finished) {
       clearInterval(demoTimer);
+      pull(null);
       $("#phone").hidden = true; $("#recheck").hidden = true;
       const el = $("#esc-done"); el.hidden = false;
       const n = seen.length;

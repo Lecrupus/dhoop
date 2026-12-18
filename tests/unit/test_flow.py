@@ -1,4 +1,6 @@
 """Step Functions task handlers: re-check request, family alerts, notifications."""
+import json
+
 import pytest
 from dhoop import bot, flow
 from test_bot import ELDER, SON, msg, onboard, tap  # noqa: F401  (fixtures and helpers)
@@ -72,6 +74,43 @@ def test_web_demo_tasks_update_the_demo_record(deps):
 def test_family_is_told_why_they_are_being_alerted(inp, expect):
     text = flow.family_message({"reading": "?", **inp}, "पापा", 0)
     assert expect in text and "फ़ोन कीजिए" in text
+
+
+@pytest.mark.parametrize("inp", [
+    {"reason": "emergency", "symptom_hi": "सीने में दर्द या दबाव"}, {"reason": "sos"},
+    {"follow_up": "confirm_symptom", "heard": "सीने में दर्द"}])
+def test_family_hears_112_when_it_may_be_an_emergency(inp):
+    assert "112" in flow.family_message({"reading": "132/84", **inp}, "पापा", 0)
+
+
+def test_website_chest_pain_alert_names_the_symptom_not_the_bp(deps, monkeypatch):
+    """18 Dec: an outside test saw "BP out of range again (132/84)" for chest pain."""
+    from dhoop import handlers, pipeline
+    monkeypatch.setattr(pipeline.weather, "fetch_today", lambda *a: None)
+    sent = {}
+    class Sfn:
+        def start_execution(self, **k):
+            sent.update(json.loads(k["input"]))
+            return {"executionArn": "arn:x:demo"}
+    deps.clients = {"sfn": Sfn()}
+    deps.cfg["state_machine_arn"] = "arn:x"
+    r = handlers._try({"typed": [132, 84, 74], "symptoms": ["chest_pain"], "sim_hour": 6}, "1.1.1.1", deps)
+    body = json.loads(r["body"])
+    assert body["decision"]["level"] == "emergency" and "chest_pain" not in body["decision"]["detail_en"]
+    assert sent["reason"] == "emergency"
+    flow.handle({"action": "alert_family", "token": "T", "input": sent}, deps)
+    text = deps.store.get_demo(body["demo_id"])["family_text"]
+    assert "सीने में दर्द" in text and "112" in text and "132/84" not in text
+
+
+def test_website_never_tells_him_to_press_a_button_it_does_not_have(deps, monkeypatch):
+    from dhoop import decide, handlers, pipeline
+    monkeypatch.setattr(pipeline.weather, "fetch_today", lambda *a: [decide.HourTemp(h, 15.0) for h in range(24)])
+    deps.clients = {}
+    body = json.loads(handlers._try({"typed": [132, 84, 74], "sim_hour": 8}, "1.1.1.2", deps)["body"])
+    assert body["decision"]["level"] == "green" and "🆘" not in body["decision"]["card_hi"]
+    bad = json.loads(handlers._try({"typed": [300, 20, 74], "sim_hour": 8}, "1.1.1.2", deps)["body"])
+    assert bad["problem"] == "typed_implausible" and "फ़ोटो" not in bad["retake_hi"]
 
 
 def test_are_you_ok_question_offers_fine_and_help(deps):
