@@ -36,7 +36,9 @@ It also read a clean generated image correctly (157/93/71) and confirmed that a 
 
 ## A doctor on the 160/100 line (18 Dec, passed on by the team lead)
 
-Paraphrased, because we haven't yet asked for permission to quote. Specialty not recorded.
+The doctor agreed to be quoted by role only, without a name (confirmed by the team lead). Specialty not recorded. Their words, as the team lead sent them to us:
+
+> "160/100 mmHg is a reasonable default ceiling to delay a cold-morning walk without causing alert fatigue, though a lower cutoff (140/90 to 150/95 mmHg) is safer for high-risk elders with heart disease, diabetes, or stroke history. Keeping 160/100 paired with your +25 mmHg systolic surge check is a solid middle ground—just make the cutoff adjustable per user if a doctor wants it lower."
 
 | What the doctor advised | What we changed |
 |---|---|

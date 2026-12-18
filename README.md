@@ -14,7 +14,7 @@
 
 | Criterion | Where to look |
 |---|---|
-| Idea and impact | One person, one winter moment; cited figures that match his temperatures; rules reviewed by a medical student, and five changes made because of it |
+| Idea and impact | One person, one winter moment; cited figures that match his temperatures; rules reviewed by a medical student (five changes made) and one limit by a doctor (made adjustable) |
 | Built on AWS | Bedrock does what plain OCR can't (191 vs 53 of 192 hard screens); Step Functions and EventBridge keep the promise when things break |
 | Design and usability | No login, Hindi first, the photo button on the first phone screen, one answer and one next action |
 | Execution | 195 unit tests, 16 browser checks on the live URL, and failures we caused on purpose in live AWS |
@@ -93,7 +93,7 @@ These are drawings, not photos. On our 2 **real** photos Dhoop read 2 exactly an
 | Sample readings, the son's phone on the website | Samples and a mock-up showing the real alert text (labelled) |
 | Family trial | The team lead's father and grandfather have tried Dhoop. The grandfather, passed on by the team lead: *"मुझे वो … बॉट बहुत पसंद आया!"* ("I really liked that bot!"). Informal, and not counted as pilot mornings ([full note](docs/user-research.md)) |
 | Real mornings | **None counted yet.** The pilot with our own fathers and grandfathers is starting. Only people who join by a one-time team link will be counted, live on the page |
-| Medical review | One recorded call with a 4th-year MBBS student, and a doctor's advice on the 160/100 limit, passed on by the team lead. Informal; not clinical validation ([notes](docs/user-research.md)) |
+| Medical review | One recorded call with a 4th-year MBBS student, and a doctor on the 160/100 limit: *"a solid middle ground—just make the cutoff adjustable per user if a doctor wants it lower"*. We did. Passed on by the team lead; informal, not clinical validation ([notes](docs/user-research.md)) |
 
 ## Run it
 ```bash

@@ -165,4 +165,4 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - Video: the test count on the tally now says 183. Its website clips were recorded before these page changes.
 
 ## Fri 18 Dec, late evening IST: a personal BP limit
-- `/limit` in the bot lowers one person's "wait for warmth" line to 150/95 or 140/90 if his doctor said so; never above 160/100. Default unchanged. Why: `docs/rules.md`. 195 unit tests pass. The team lead confirmed the advice came from a doctor (informal; permission to quote and specialty still to ask).
+- `/limit` in the bot lowers one person's "wait for warmth" line to 150/95 or 140/90 if his doctor said so; never above 160/100. Default unchanged. Why: `docs/rules.md`. 195 unit tests pass. The team lead confirmed the advice came from a doctor (informal; agreed to be quoted by role only; specialty not recorded). Quote added to the README, research log and the video's medical scene.

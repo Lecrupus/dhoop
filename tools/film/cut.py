@@ -131,8 +131,8 @@ EDIT = [
 
   dict(id="medical", beat="Medical feedback → changes", kind="scene", fit=0.5,
        criterion="Idea & Impact: real expert evidence and what changed because of it",
-       screen="Five feedback cards: quote → risk → change (dizziness, pulse, 3-minute window, alert fatigue, OCR)",
-       cues=dict(m1="L0+1", m2="L0+2.2", m3="L1", m4="L1+1.6", m5="L1+3", noteAt="L1+3.4"),
+       screen="Five feedback cards: quote → risk → change (dizziness, pulse, 3-minute window, alert fatigue, OCR); a doctor's quote on the 160/100 limit → adjustable per person",
+       cues=dict(m1="L0+1", m2="L0+2.2", m3="L1", m4="L1+1.6", m5="L1+3", docAt="L0+3.2", noteAt="L1+3.4"),
        say=[(0.3, "A fourth-year medical student reviewed our rules, and five things changed."),
             (0, "Dizziness alone now means: sit down, and tell the family. And when Papa replies, the silence alerts stop.")]),
 
