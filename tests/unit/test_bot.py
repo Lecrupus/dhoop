@@ -474,3 +474,49 @@ def test_a_doctor_can_have_the_limit_lowered_and_it_changes_his_answer(deps):
 
 def test_limit_needs_setup_first(deps):
     assert bot.handle_update(msg(ELDER, "/limit"), deps) == "limit_needs_start"
+
+
+# -- the public "first real morning" card ---------------------------------------
+
+def test_first_morning_is_shown_only_after_his_yes_and_never_with_numbers(deps):
+    onboard(deps, pilot=True)
+    assert [b[0][1] for b in deps.tg.buttons(ELDER)] == ["share_yes", "share_no"]
+    bot.handle_update(photo(ELDER, 164, 96, 78), deps)
+    assert "first_morning" not in deps.store.stats()               # no answer is not a yes
+    assert bot.handle_update(tap(ELDER, "share_yes"), deps) == "share_yes"
+    card = deps.store.stats()["first_morning"]
+    assert card == {"date": "2026-12-18", "time": "06:00", "level": "yellow", "bp_level": "high", "from_photo": True,
+                    "usual_hour": 6, "temp_usual_c": 7, "walk_after_hour": 9, "temp_walk_c": 12.4, "warmer_c": 5.4, "waited": None}
+    assert "164" not in json.dumps(card) and deps.key(ELDER) not in json.dumps(deps.store.stats())
+    bot.handle_update(tap(ELDER, "waited_yes"), deps)
+    assert deps.store.stats()["first_morning"]["waited"] is True
+    bot.handle_update(tap(ELDER, "share_no"), deps)
+    assert "first_morning" not in deps.store.stats()
+
+
+def test_first_morning_stays_the_first_and_leaves_with_delete(deps):
+    onboard(deps, pilot=True)
+    onboard(deps, chat=3003, pilot=True)
+    bot.handle_update(tap(ELDER, "share_yes"), deps)
+    bot.handle_update(tap(3003, "share_yes"), deps)
+    bot.handle_update(photo(ELDER, 164, 96, 78), deps)
+    bot.handle_update(photo(3003, 124, 80, 70), deps)
+    assert deps.store.stats()["first_morning"]["bp_level"] == "high"
+    bot.handle_update(msg(3003, "/delete"), deps)
+    assert "first_morning" in deps.store.stats()
+    bot.handle_update(msg(ELDER, "/delete"), deps)
+    assert "first_morning" not in deps.store.stats()
+
+
+def test_a_midnight_try_or_a_tester_is_not_a_real_morning(deps, monkeypatch):
+    onboard(deps, pilot=True)
+    bot.handle_update(tap(ELDER, "share_yes"), deps)
+    monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 19, 0, 20))
+    bot.handle_update(photo(ELDER, 164, 96, 78), deps)
+    stats = deps.store.stats()
+    assert stats["readings"] == 1 and "mornings" not in stats and "first_morning" not in stats
+    onboard(deps, chat=3003)                                         # a visitor is never asked, and can't opt in
+    bot.handle_update(tap(3003, "share_yes"), deps)
+    monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 19, 6, 0))
+    bot.handle_update(photo(3003, 164, 96, 78), deps)
+    assert "first_morning" not in deps.store.stats()

@@ -167,3 +167,9 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 ## Fri 18 Dec, late evening IST: a personal BP limit
 - `/limit` in the bot lowers one person's "wait for warmth" line to 150/95 or 140/90 if his doctor said so; never above 160/100. Default unchanged. Why: `docs/rules.md`. 195 unit tests pass. The team lead confirmed the advice came from a doctor (informal; agreed to be quoted by role only; specialty not recorded). Quote added to the README, research log and the video's medical scene.
 - **README scoring table rebuilt** so each criterion links to proof and a video time; new "What people changed" section; an unprovable claim about other BP apps softened. Numbers re-checked against the benchmark CSVs and test lists.
+
+## Fri 18 Dec, 23:50 IST to Sat 00:20: labels, and a card for the first real morning
+- **Every number is labelled Real, Test or Simulated** on the site, in the README and on the video's numbers scene. Lead line: 2 of 2 real BP photos; 191/192 is called "hard test screens".
+- **"First real morning" card**, hidden until a pilot elder sends a morning reading *and* says yes to a new bot question (`/share` changes it). It shows date and time, BP level in words, advice, degrees warmer and whether he waited. Never his name or BP numbers. `/delete` removes it.
+- **Counting bug fixed before any pilot data existed:** a reading at any hour counted as a "real morning". Now only 4 AM to noon.
+- Not done: the elder's clip, own-voice narration, two outside testers, YouTube link, team names, public repo. 198 unit tests pass.

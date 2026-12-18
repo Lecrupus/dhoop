@@ -498,15 +498,43 @@ function startDemo(id, level) {
 }
 
 // ---------- real mornings ----------
+const BP_LEVEL = {
+  below_limit: ["सीमा के अंदर", "below Dhoop's 160/100 limit"], high: ["ज़्यादा", "high: 160/100 or above"],
+  very_high: ["बहुत ज़्यादा", "very high: 180/110 or above"], low: ["कम", "low"],
+};
+const ADVICE = {
+  green: ["अभी जाइए", "walk now"], yellow: ["धूप का इंतज़ार कीजिए", "wait for the sun"],
+  red: ["आराम कीजिए, वॉक नहीं", "rest, no walk"], emergency: ["112", "call 112"],
+};
+function showFirstMorning(f) {      // only ever real: the server sends it for a pilot elder who said yes
+  $("#first").hidden = !f;
+  if (!f) return;
+  const t = c => `${Number(c).toFixed(1)} °C`, clock = h => `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`;
+  const day = new Date(`${f.date}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+  const [h, m] = f.time.split(":").map(Number);
+  const moved = f.warmer_c != null, adv = f.level === "yellow" && f.walk_after_hour == null ? ["आज बाहर वॉक नहीं", "no outdoor walk today"] : ADVICE[f.level];
+  const rows = [
+    ["समय", "Time", `${day}, ${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`, f.from_photo ? "BP read from his photo" : "he typed the numbers"],
+    ["बीपी", "BP level", ...BP_LEVEL[f.bp_level]],
+    ["सलाह", "Advice", ...adv],
+    ["कितना गरम", "Warmer", moved ? `+${f.warmer_c.toFixed(1)} °C` : "–", moved ? "at the suggested hour" : "the walk was not moved"],
+    ["इंतज़ार किया?", "Did he wait?", f.waited === true ? "हाँ" : f.waited === false ? "नहीं" : "–", f.waited === true ? "yes, he says he went after the sun was out" : f.waited === false ? "no, he says he didn't" : moved ? "he hasn't said yet" : "not asked"],
+  ];
+  $("#first-dl").innerHTML = rows.map(([hi, en, v, sub]) => `<div><dt><span lang="hi">${hi}</span> <small lang="en">${en}</small></dt><dd>${esc(v)}<small lang="en">${esc(sub)}</small></dd></div>`).join("");
+  const line = $("#first-line");
+  line.hidden = !moved;
+  if (moved) line.innerHTML = `Usual walk ${clock(f.usual_hour)}, ${t(f.temp_usual_c)} → ${f.waited === true ? "he says he waited, and went after" : "told to wait until"} ${clock(f.walk_after_hour)}, <b>${t(f.temp_walk_c)}</b>`;
+}
+
 async function loadStats() {
   let s = null;
-  try { s = await api("/api/stats"); } catch (e) { /* empty state below */ }
+  try { s = await api("/api/stats"); } catch (e) { /* the table below still says what is real */ }
   const n = k => Number(s?.[k] || 0);
-  if (!s || !n("readings")) {
-    $("#stats").innerHTML = `<div class="empty">
-      <div><p lang="hi"><b>पायलट शुरू हो रहा है।</b> अभी तक कोई असली सुबह दर्ज नहीं हुई।</p>
-      <p lang="en">Pre-pilot: no real morning recorded yet. Only consenting fathers and grandfathers who joined through a one-time team link will be counted here, live from the Telegram bot. Demo checks and visitors never are.</p></div></div>`;
-    $("#stats-note").textContent = s ? "" : "Could not load the live numbers right now.";
+  showFirstMorning(s?.first_morning);
+  if (n("mornings")) $("#stage").textContent = `Pilot mornings so far: ${n("mornings")}.`;
+  $("#stats").hidden = !n("mornings");
+  if (!n("mornings")) {
+    $("#stats-note").textContent = s ? "" : "Could not load the live pilot numbers right now.";
     return;
   }
   const tiles = [

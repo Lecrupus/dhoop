@@ -29,7 +29,7 @@ RD, DEC = W1["reading"], W1["decision"]
 USUAL, WALK_H, WALK_T = FC[6], DEC["walk_after_hour"], DEC["temp_at_walk_c"]
 GAIN = round(WALK_T - USUAL, 1)
 DATE = W1["now"][:10]                       # the forecast's own date
-UNIT_TESTS = 195                            # tests/unit, `python -m pytest -q` (18 Dec)
+UNIT_TESTS = 198                            # tests/unit, `python -m pytest -q` (18 Dec)
 
 
 def bench(name, reader):
@@ -145,13 +145,13 @@ EDIT = [
             (5.1, "In CloudWatch, Papa's photo: read by Bedrock, decided by a rule."),
             (10.3, "And in DynamoDB, his reading, with the model that read it.")]),
 
-  dict(id="tally", beat="What is real so far", kind="scene", fit=0.3,
+  dict(id="tally", beat="What is real, what is a test", kind="scene", fit=0.3,
        criterion="Idea & Impact: honest numbers, the number that changed",
-       screen=f"Count-ups: 2/2 real photos read exactly · {UNIT_TESTS} tests · +{GAIN} °C warmer walk (that day's forecast) · {SYN_OK}/{SYN_N} hard drawn screens vs {OCR_OK} for plain OCR",
+       screen=f"Count-ups: 2/2 real photos read exactly · {UNIT_TESTS} tests · +{GAIN} °C warmer walk (that day's forecast) · {SYN_OK}/{SYN_N} hard test screens vs {OCR_OK} for plain OCR; each tile labelled Real or Test",
        data=lambda: dict(photos_exact=2, photos_total=2, tests=UNIT_TESTS, gain=GAIN, usual=USUAL, walk=WALK_T, walkH=WALK_H, syn_ok=SYN_OK, syn_n=SYN_N, ocr_ok=OCR_OK),
        cues=dict(t1="L0", t4="L1", t2="L1+3.5", t3="L2", honestAt="L2+1"),
        say=[(0.3, "So far: two real photos, both read exactly."),
-            (0, f"On {SYN_N} drawn screens, {SYN_OK} exact and none wrong. Plain OCR: {OCR_OK}."),
+            (0, f"On {SYN_N} hard test screens, {SYN_OK} exact and none wrong. Plain OCR: {OCR_OK}."),
             (0, f"Friday's walk would be {spoken(GAIN)} degrees warmer: a forecast, not a health result.")]),
 
   dict(id="trial", beat="Family trial, in his words", kind="scene", fit=0.4,

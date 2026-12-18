@@ -2,6 +2,8 @@
 
 **On a cold morning, Papa sends one photo of his BP machine and hears, in Hindi, whether to walk now, wait for the sun, or rest. If the numbers are dangerous, his family is alerted, up to four times, until someone answers.**
 
+**Where it stands:** 2 of 2 real BP photos read correctly `Real` · Family trial: 2 people tried it. Pilot mornings start 19 Dec `Real` · 191 of 192 hard test screens read exactly, none wrong `Test`
+
 **Live, no login:** https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/ · **Telegram:** [@DhoopSubahBot](https://t.me/DhoopSubahBot) · **Video (under 3 min):** [ADD LINK] · Winter Hacks 2026 · Team DweepLakhsa
 
 ![Dhoop's answer for 164/96: wait for the sun, walk after 8:00 at 12.7 °C, with the morning's hourly temperatures](docs/img/hero.png)
@@ -19,7 +21,7 @@
 | **Idea and impact** | One man, one cold morning, one decision. Cited figures for mornings as cold as his. Five rules changed after a medical student's review, one after a doctor's advice | [The problem](#the-problem) · [What people changed](#what-people-changed) | 0:00, 1:57, 2:40 |
 | **Built on AWS** | Take Bedrock away and the photo stops working: plain OCR read 53 of 192 hard screens, Dhoop 191. Step Functions waits for a person; EventBridge restarts a run that dies | [The comparison](#does-bedrock-earn-its-place) · [Each service's job](#where-aws-fits) | 0:25, 0:55, 1:35, 2:09 |
 | **Design and usability** | No login. Hindi first, spoken aloud. One answer, one next step, and numbers he can correct | Steps 1 to 3 above, on a phone | 0:18, 0:39 |
-| **Execution** | 195 unit tests and 16 browser checks against the live site. It failed once for real, so we fixed it and then broke it on purpose | [Silence is the alarm](#silence-is-the-alarm) · [tests/](tests/) · [safety audit](docs/safety-audit.md) | 1:19 |
+| **Execution** | 198 unit tests and 16 browser checks against the live site. It failed once for real, so we fixed it and then broke it on purpose | [Silence is the alarm](#silence-is-the-alarm) · [tests/](tests/) · [safety audit](docs/safety-audit.md) | 1:19 |
 | **Demo video** | A real photo read live, a real Step Functions run and real AWS consoles. Nothing sped up; every cut is labelled | [ADD LINK] · [script](docs/demo-script.md) | all |
 
 ## The problem
@@ -97,20 +99,25 @@ These are drawings, not photos. On our 2 **real** photos Dhoop read 2 exactly an
 
 **About 1 US cent per elder per morning, mostly the voice** ([docs/cost.md](docs/cost.md)). Design choices and what we rejected: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## What's real, what's simulated
-| Part | Status |
-|---|---|
-| Photo reading, rules, Hindi voice, Step Functions runs | Real, and the same code for the website and the bot |
-| Weather | Real: Open-Meteo's hourly forecast for today |
-| Website clock and waits | Simulated: 6:00 AM, and 20 seconds instead of 15 minutes (labelled) |
-| Sample readings, the son's phone on the website | Samples and a mock-up showing the real alert text (labelled) |
-| Family trial | The team lead's father and grandfather have tried Dhoop. The grandfather, passed on by the team lead: *"मुझे वो … बॉट बहुत पसंद आया!"* ("I really liked that bot!"). Informal, and not counted as pilot mornings ([full note](docs/user-research.md)) |
-| Real mornings | **None counted yet.** The pilot with our own fathers and grandfathers is starting. Only people who join by a one-time team link will be counted, live on the page |
-| Medical review | One recorded call with a 4th-year MBBS student, and a doctor on the 160/100 limit: *"a solid middle ground—just make the cutoff adjustable per user if a doctor wants it lower"*. We did. Passed on by the team lead; informal, not clinical validation ([notes](docs/user-research.md)) |
+## What's real, what's a test, what's simulated
+Every number on the site and here carries one of three labels.
+
+| Label | What | Status |
+|---|---|---|
+| **Real** | BP photos | 2 of 2 read correctly. Two is too few to prove accuracy |
+| **Real** | Family trial | 2 people tried it: the team lead's father and grandfather. The grandfather, passed on by the team lead: *"मुझे वो … बॉट बहुत पसंद आया!"* ("I really liked that bot!"). Informal, and not counted as pilot mornings ([full note](docs/user-research.md)) |
+| **Real** | Pilot mornings | Start 19 Dec. Only consenting elders who joined by a one-time team link count, and only readings taken in the morning. The first one appears on the site by itself if he agrees to show it, without his name or BP numbers |
+| **Real** | Medical advice | One recorded call with a 4th-year MBBS student, and a doctor on the 160/100 limit: *"a solid middle ground—just make the cutoff adjustable per user if a doctor wants it lower"*. We did. Passed on by the team lead; informal, not clinical validation ([notes](docs/user-research.md)) |
+| **Real** | Photo reading, rules, Hindi voice, alerts, weather | The same AWS code for the website and the bot; today's Open-Meteo forecast |
+| **Test** | 191 of 192 hard test screens | Drawn by us, not photos, and also used to improve the reader ([how](eval/README.md)) |
+| **Test** | 198 unit tests, 16 browser checks | Plus failures we caused on purpose on live AWS |
+| **Test** | Sample readings on the website | Typed numbers |
+| **Simulated** | Website clock and waits | 6:00 AM, and 20 seconds instead of 15 minutes |
+| **Simulated** | The son's phone on the website | A mock-up showing the real alert text |
 
 ## Run it
 ```bash
-pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 195 tests, no AWS needed
+pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 198 tests, no AWS needed
 bash scripts/deploy.sh                                                  # one command, AWS SAM
 npm install && npx playwright test                                      # browser tests on the live URL
 ```

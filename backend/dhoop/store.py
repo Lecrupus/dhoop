@@ -9,6 +9,7 @@ Keys (PK / SK):
   UPDATE#<id>     SEEN                 Telegram update de-duplication (expires in 1 day)
   PILOTCODE#<c>   LINK                 one-time link for a real, consenting elder (expires in 7 days)
   STATS           PILOT|VISITOR|TEST   counters: pilot elders (published) | anyone else | team testers
+  STATS           FIRST                which pilot morning may be shown, and whose (never published as a key)
   DEMO#<id>       RUN                  a judge-page demo run (expires in 1 day)
   RATE#<ip>#<day> COUNT                judge-page rate limit
 """
@@ -138,6 +139,50 @@ class Store:
         item = self.t.delete_item(Key={"PK": f"PILOTCODE#{code}", "SK": "LINK"}, ReturnValues="ALL_OLD").get("Attributes")
         return bool(item) and int(item.get("ttl", 0)) >= time.time()
 
+    # -- the first real morning, shown on the public page only with his yes -------
+    def offer_first_morning(self, key: str) -> bool:
+        """Point the public card at his earliest morning reading, unless someone is already there."""
+        resp = self.t.query(KeyConditionExpression=Key("PK").eq(f"USER#{key}") & Key("SK").begins_with("READING#"))
+        sk = next((i["SK"] for i in resp.get("Items", []) if i.get("pilot_morning")), None)
+        if not sk:
+            return False
+        try:
+            self.t.put_item(Item={"PK": "STATS", "SK": "FIRST", "owner": key, "reading": sk},
+                            ConditionExpression="attribute_not_exists(PK)")
+            return True
+        except self.t.meta.client.exceptions.ConditionalCheckFailedException:
+            return False
+
+    def withdraw_first_morning(self, key: str):
+        try:
+            self.t.delete_item(Key={"PK": "STATS", "SK": "FIRST"}, ConditionExpression="#o = :k",
+                               ExpressionAttributeNames={"#o": "owner"}, ExpressionAttributeValues={":k": key})
+        except self.t.meta.client.exceptions.ConditionalCheckFailedException:
+            pass        # the card is someone else's, or empty
+
+    def set_waited(self, key: str, reading_sk: str, waited: bool):
+        self.t.update_item(Key={"PK": f"USER#{key}", "SK": reading_sk}, UpdateExpression="SET waited = :w",
+                           ConditionExpression="attribute_exists(PK)", ExpressionAttributeValues={":w": waited})
+
+    def first_morning(self) -> Optional[dict]:
+        """What the page may show: no name, no key, no BP numbers, no place."""
+        ref = self.t.get_item(Key={"PK": "STATS", "SK": "FIRST"}).get("Item")
+        if not ref:
+            return None
+        r = plain(self.t.get_item(Key={"PK": f"USER#{ref['owner']}", "SK": ref["reading"]}).get("Item") or {})
+        if not r.get("pilot_morning"):
+            return None
+        s, di, iso = r["systolic"], r["diastolic"], r["SK"][len("READING#"):]
+        walk_h, usual, at_walk = r.get("walk_after_hour"), r.get("temp_at_usual_c"), r.get("temp_at_walk_c")
+        moved = walk_h is not None and r.get("usual_hour") is not None and walk_h > r["usual_hour"]
+        return {"date": iso[:10], "time": iso[11:16], "level": r["level"],
+                "bp_level": "very_high" if s >= 180 or di >= 110 else "high" if s >= 160 or di >= 100 else
+                            "low" if s < 90 else "below_limit",
+                "from_photo": r.get("read_path") != "typed", "usual_hour": r.get("usual_hour"), "temp_usual_c": usual,
+                "walk_after_hour": walk_h, "temp_walk_c": at_walk,
+                "warmer_c": round(at_walk - usual, 1) if moved and None not in (at_walk, usual) else None,
+                "waited": r.get("waited")}
+
     # -- counters -------------------------------------------------------------
     def bump(self, counters: dict, pk: str = "STATS", sk: str = "VISITOR"):
         if not counters:
@@ -152,6 +197,9 @@ class Store:
         """Published numbers: pilot elders only, plus how many other people tried the bot."""
         get = lambda sk: plain(self.t.get_item(Key={"PK": "STATS", "SK": sk}).get("Item") or {})
         out = {k: v for k, v in get("PILOT").items() if k not in ("PK", "SK")}
+        first = self.first_morning()
+        if first:
+            out["first_morning"] = first
         out["visitors"] = max(0, int(get("VISITOR").get("elders_onboarded", 0)))
         return out
 

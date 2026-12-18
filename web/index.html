@@ -88,7 +88,7 @@
           <button class="sample" data-typed="164,96,78" aria-pressed="false"><b>164/96</b><span lang="hi">ज़्यादा</span><small lang="en">high</small></button>
           <button class="sample" data-typed="186,104,88" aria-pressed="false"><b>186/104</b><span lang="hi">बहुत ज़्यादा</span><small lang="en">very high</small></button>
         </div>
-        <p class="note" lang="en">Samples are typed numbers, not photos.</p>
+        <p class="note" lang="en"><b class="tag tag-test" lang="en">Test</b> Samples are typed numbers, not photos.</p>
       </div>
 
       <details class="more-inputs" id="type-box">
@@ -106,7 +106,7 @@
         <label for="city"><span lang="hi">शहर</span> <small lang="en">City</small></label>
         <select id="city"><option value="patna">पटना · Patna</option></select>
       </div>
-      <p class="sim-note" lang="en"><b>Demo clock:</b> the time is set to 6:00 AM so the demo works at any hour. The forecast is today's real one.</p>
+      <p class="sim-note" lang="en"><b class="tag tag-simulated" lang="en">Simulated</b> <b>Demo clock:</b> the time is set to 6:00 AM so the demo works at any hour. The forecast is today's real one.</p>
     </section>
 
     <section id="result" class="body" aria-live="polite" aria-labelledby="card-title" hidden>
@@ -164,7 +164,7 @@
 
     <section id="escalate" class="reply" aria-live="polite" aria-labelledby="esc-h" hidden>
       <h2 id="esc-h"><span lang="hi">जब तक कोई इंसान न कहे, धूप रुकती नहीं</span> <span class="en" lang="en">The family loop: a real AWS Step Functions run</span></h2>
-      <p class="note" lang="en"><b>Demo timers:</b> he rests 20 s here instead of 15 min; an unanswered family alert repeats after 60 s, up to 4 times.</p>
+      <p class="note" lang="en"><b class="tag tag-simulated" lang="en">Simulated</b> <b>Demo timers:</b> he rests 20 s here instead of 15 min; an unanswered family alert repeats after 60 s, up to 4 times.</p>
       <ol id="states" class="timeline"></ol>
       <div id="recheck" class="recheck" hidden>
         <p lang="hi"><b>धूप दोबारा नापने को कह रही है।</b> <span class="en" lang="en">Dhoop is asking him to measure again. Send the re-check:</span></p>
@@ -198,24 +198,30 @@
       <ol id="trail"><li lang="en">Run a check above to see it.</li></ol>
       <p id="rules" class="rules" lang="en"></p>
     </details>
-    <p class="note" lang="en">195 automated tests, plus a browser journey against this live URL. Region ap-southeast-2.</p>
+    <p class="note" lang="en">198 automated tests, plus a browser journey against this live URL. Region ap-southeast-2.</p>
   </section>
 
   <section id="real" class="real" aria-labelledby="real-h">
-    <h2 id="real-h"><span lang="hi">असली सुबहें</span> <span class="en" lang="en">Real mornings</span></h2>
-    <div id="stats" class="stats"></div>
+    <h2 id="real-h"><span lang="hi">क्या असली है, क्या टेस्ट</span> <span class="en" lang="en">What's real, what's a test, what's simulated</span></h2>
+    <article id="first" class="first" aria-labelledby="first-h" hidden>
+      <h3 id="first-h"><span lang="hi">पहली असली सुबह</span> <span class="en" lang="en">First real morning</span> <b class="tag tag-real" lang="en">Real</b></h3>
+      <p id="first-line" class="first-line" lang="en"></p>
+      <dl id="first-dl"></dl>
+      <p class="note" lang="en">One elder in our pilot, live from the Telegram bot and shown with his permission. No name, no BP numbers. Temperatures are that morning's forecast, not a health result.</p>
+    </article>
+    <div id="stats" class="stats" hidden></div>
     <p id="stats-note" class="note" lang="en"></p>
-  </section>
-
-  <section class="honesty" aria-labelledby="h-h">
-    <h2 id="h-h"><span lang="hi">क्या असली है, क्या नमूना</span> <span class="en" lang="en">What's real, what's sample</span></h2>
-    <table lang="en">
-      <tr><th scope="row">Weather</th><td>Real: today's hourly forecast (Open-Meteo)</td></tr>
-      <tr><th scope="row">Photo reading, decision, voice, escalation</th><td>Real: the same AWS code the Telegram bot runs</td></tr>
-      <tr><th scope="row">Clock and waits</th><td>Simulated: 6:00 AM, and 20 s instead of 15 min</td></tr>
-      <tr><th scope="row">Sample readings, son's phone</th><td>Sample numbers; the phone is a mock-up showing the real alert text</td></tr>
-      <tr><th scope="row">Real mornings</th><td>Real: team members' fathers and grandfathers, with consent; counted only if they joined through a one-time team link. Visitors who try the bot are not counted</td></tr>
+    <table class="labels" lang="en">
+      <tr><td><b class="tag tag-real" lang="en">Real</b></td><th scope="row">2 of 2</th><td>real BP photos read correctly</td></tr>
+      <tr><td><b class="tag tag-real" lang="en">Real</b></td><th scope="row">Family trial</th><td>2 people tried it. <span id="stage">Pilot mornings start 19 Dec.</span></td></tr>
+      <tr><td><b class="tag tag-real" lang="en">Real</b></td><th scope="row">Photo reading, rules, voice, alerts</th><td>the same AWS code the Telegram bot runs</td></tr>
+      <tr><td><b class="tag tag-real" lang="en">Real</b></td><th scope="row">Weather</th><td>today's hourly forecast, Open-Meteo</td></tr>
+      <tr><td><b class="tag tag-test" lang="en">Test</b></td><th scope="row">191 of 192</th><td>hard test screens read exactly, none wrong. Drawn, not photos. Plain OCR read 53</td></tr>
+      <tr><td><b class="tag tag-test" lang="en">Test</b></td><th scope="row">198 unit tests</th><td>and browser checks on this live page</td></tr>
+      <tr><td><b class="tag tag-simulated" lang="en">Simulated</b></td><th scope="row">Clock and waits</th><td>6:00 AM, and 20 seconds instead of 15 minutes</td></tr>
+      <tr><td><b class="tag tag-simulated" lang="en">Simulated</b></td><th scope="row">Son's phone</th><td>a mock-up showing the real alert text</td></tr>
     </table>
+    <p class="note" lang="en">Pilot mornings count only consenting elders who joined by a one-time team link. Checks on this page and other visitors never count.</p>
   </section>
 </main>
 

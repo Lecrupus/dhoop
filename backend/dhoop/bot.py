@@ -101,6 +101,8 @@ def handle_update(update: dict, deps: Deps) -> str:
             return _ask_limit(chat_id, prof, deps)
         deps.tg.send(chat_id, "पहले /start से शुरू कीजिए।")
         return "limit_needs_start"
+    if text == "/share" and prof and prof.get("pilot") and prof.get("step") == "done":
+        return _ask_share(chat_id, deps)
     if text == "/family":
         if prof and prof.get("step") == "done":
             return _send_family_link(chat_id, key, deps)
@@ -169,6 +171,7 @@ def _start(chat_id, deps: Deps, pilot: bool = False) -> str:
             deps.store.put_profile(key, prof)
             _bump(deps, prof, {"elders_onboarded": 1})
             tell(deps, chat_id, "✅ आप धूप के पायलट में जुड़ गए। रोज़ की तरह सुबह BP की फ़ोटो भेजिए। 🙏")
+            _ask_share(chat_id, deps)
             return "pilot_joined"
     deps.store.put_profile(key, {**prof, "chat_id": chat_id, "step": "consent"})
     deps.tg.send(chat_id, CONSENT_HI, buttons=[[("✅ हाँ, मैं सहमत हूँ", "consent_yes")], [("❌ नहीं", "consent_no")]], md=True)
@@ -228,7 +231,19 @@ def _finish_onboarding(chat_id, key, prof, deps: Deps) -> str:
                           "BP नापिए और मशीन की स्क्रीन की फ़ोटो यहाँ भेजिए। अभी आज़माना हो तो अभी भेजिए।")
     _bump(deps, prof, {"elders_onboarded": 1})
     _send_sos_keyboard(chat_id, deps)
-    return _send_family_link(chat_id, key, deps)
+    sent = _send_family_link(chat_id, key, deps)
+    if prof.get("pilot"):
+        _ask_share(chat_id, deps)
+    return sent
+
+
+def _ask_share(chat_id, deps: Deps) -> str:
+    """Nothing about his morning goes on the public page without this yes."""
+    tell(deps, chat_id, "एक और सवाल: क्या हम आपकी एक सुबह, बिना नाम के, अपनी वेबसाइट और वीडियो में दिखा सकते हैं?\n\n"
+                        "दिखेगा: तारीख़ और समय, BP ज़्यादा था या नहीं (नंबर नहीं), धूप की सलाह, तापमान, और आपने इंतज़ार किया या नहीं।\n"
+                        "मना करने पर भी सब कुछ वैसे ही चलेगा। बाद में बदलने के लिए /share लिखिए।",
+         buttons=[[("✅ हाँ, दिखा सकते हैं", "share_yes")], [("❌ नहीं", "share_no")]])
+    return "share_asked"
 
 
 def _send_sos_keyboard(chat_id, deps: Deps):
@@ -267,6 +282,7 @@ def _schedule_nudge(key: str, walk_time: str, deps: Deps):
 
 def _delete(chat_id, deps: Deps) -> str:
     key = deps.key(chat_id)
+    deps.store.withdraw_first_morning(key)
     n = deps.store.delete_user(key)
     sch = deps.clients.get("scheduler")
     if sch is not None:
@@ -364,7 +380,10 @@ def _record(key, prof, now: datetime, res: dict, deps: Deps):
     if prof.get("walk_time"):
         uh = int(prof["walk_time"][:2])
         usual = next((f["temp_c"] for f in res["forecast"] if f["hour"] == uh), None)
+    # A "real morning" is a pilot elder's reading taken in the morning. A link tried at midnight isn't one.
+    morning = 4 <= now.hour < 12
     deps.store.add_reading(key, iso, {
+        "usual_hour": uh, "pilot_morning": morning and stats_group(prof) == "PILOT",
         "systolic": rd["systolic"], "diastolic": rd["diastolic"], "pulse": rd.get("pulse"),
         "confidence": rd["confidence"], "read_path": rd["path"], "model_id": rd["model_id"],
         "irregular_beat": rd.get("irregular_beat"),
@@ -379,13 +398,16 @@ def _record(key, prof, now: datetime, res: dict, deps: Deps):
     if dec["level"] == d.YELLOW and moved and pre_walk and dec["temp_at_walk_c"] is not None and usual is not None:
         counters["warmer_walks_n"] = 1
         counters["warmer_walks_sum_c"] = round(dec["temp_at_walk_c"] - usual, 1)
-    try:   # one "morning" per person per day
+    try:   # one per person per day; also tells the missed-check-in guard that he checked in
         deps.store.t.put_item(Item={"PK": f"USER#{key}", "SK": f"MORNING#{now:%Y-%m-%d}"},
                               ConditionExpression="attribute_not_exists(PK)")
-        counters["mornings"] = 1
+        if morning:
+            counters["mornings"] = 1
     except Exception:
         pass
     _bump(deps, prof, counters)
+    if prof.get("share_ok") and morning and stats_group(prof) == "PILOT":
+        deps.store.offer_first_morning(key)
 
 
 def stats_group(prof: Optional[dict]) -> str:
@@ -617,6 +639,16 @@ def _on_button(cb: dict, deps: Deps) -> str:
         return "normal_asked"
     if data == "normal_skip":
         return _finish_onboarding(chat_id, key, prof, deps)
+    if data in ("share_yes", "share_no") and prof.get("pilot"):
+        prof["share_ok"] = data == "share_yes"
+        deps.store.put_profile(key, prof)
+        if prof["share_ok"]:
+            deps.store.offer_first_morning(key)
+        else:
+            deps.store.withdraw_first_morning(key)
+        tell(deps, chat_id, "🙏 धन्यवाद! आपका नाम और BP के नंबर कभी नहीं दिखेंगे।" if prof["share_ok"]
+             else "🙏 ठीक है, आपकी सुबह कहीं नहीं दिखाई जाएगी।")
+        return data
     if data.startswith("lim_") and prof.get("step") == "done":
         s, di = d.safe_limit(data[4:].split("_"))
         prof["high_limit"] = [s, di]
@@ -669,6 +701,9 @@ def _on_button(cb: dict, deps: Deps) -> str:
         return "fix_asked"
     if data in ("waited_yes", "waited_no"):
         _bump(deps, prof, {data: 1})
+        last = (deps.store.recent_readings(key, 1) or [{}])[0]
+        if last.get("SK", "").startswith(f"READING#{pipeline.now_ist():%Y-%m-%d}"):
+            deps.store.set_waited(key, last["SK"], data == "waited_yes")
         deps.tg.send(chat_id, "🙏 धन्यवाद, दर्ज कर लिया।" if data == "waited_yes"
                      else "ठीक है। कल धूप का इंतज़ार करके देखिए। 🙏")
         return data
