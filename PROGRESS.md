@@ -154,3 +154,4 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - The team lead reports that their father and grandfather tried Dhoop and both responded very positively. Logged in `docs/user-research.md` and the README as a reported trial, not as quotes or pilot mornings.
 - What the database shows: two real photos, both on the team's tester profile, so they never reached the public count. One other person joined on 17 Dec at 20:01 with no reading and no family linked.
 - Next: their own words, and each of them joining by a pilot link from their own phone.
+- **20:50, the grandfather's own words added** to the README, research log and video (new 6 s scene before the close, beside Papa's real photo). Labelled as passed on by family; one garbled word shown as "…". Video is now 2:57.5, -16 LUFS. `cut.py --only <ids>` re-renders single scenes. 173 unit tests pass.

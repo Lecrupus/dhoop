@@ -110,6 +110,13 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--stock);col
 @keyframes grow{5%{opacity:1}to{width:var(--w);opacity:1}}
 #tally .honest{position:absolute;left:110px;right:110px;bottom:150px;font-size:26px;color:var(--ink-2)}
 
+/* ---------- family trial ---------- */
+#trial .photo{position:absolute;left:150px;top:150px;width:600px;height:620px;object-fit:cover;border:12px solid #fff;box-shadow:0 24px 50px -20px rgba(24,41,77,.6);transform:rotate(-2deg)}
+#trial .under{position:absolute;left:150px;top:812px;width:620px;font-size:28px;font-weight:600;color:var(--ink-2)}
+#trial .words{position:absolute;left:870px;top:210px;width:930px;font-size:104px;line-height:1.22}
+#trial .en{position:absolute;left:874px;top:520px;width:900px;font-size:46px;font-weight:600}
+#trial .who{position:absolute;left:874px;top:640px;width:880px;font-size:31px;line-height:1.4;color:var(--ink-2);border-top:3px dashed var(--line);padding-top:22px}
+
 /* ---------- close ---------- */
 #close{background:radial-gradient(circle at 50% -15%,#f6b24e 0,#f3c98a 20%,#dce7f1 48%,var(--stock) 78%)}
 #close .l1{position:absolute;left:0;right:0;top:150px;text-align:center;font-size:150px;color:var(--wait)}
@@ -177,6 +184,15 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--stock);col
   <div class="grid" id="tally-grid"></div>
   <div class="compare" id="tally-compare"></div>
   <p class="honest in" style="--at:var(--honestAt)">The temperature gain is one morning's forecast for Patna, not a health outcome. The 192 test screens are drawn, not photos. Pilot with our own fathers and grandfathers: starting now.</p>
+</section>
+
+<section class="scene" id="trial">
+  <div class="perf"></div>
+  <img class="photo in" style="--at:.1s" id="trial-photo" alt="">
+  <p class="under in" style="--at:.4s">A real photo of Papa's machine, read by Dhoop</p>
+  <p class="words hand in" lang="hi" style="--at:.5s">“मुझे वो … बॉट बहुत पसंद आया!”</p>
+  <p class="en in" style="--at:.9s">“I really liked that bot!”</p>
+  <p class="who in" style="--at:1.3s">A team member's grandfather, after trying Dhoop. Passed on by his family. One person's reaction, not a health result.</p>
 </section>
 
 <section class="scene" id="close">
@@ -285,6 +301,8 @@ if (S.name === "tally") {
     `<div class="bar a" style="--w:${wA}%;--at:${C.t3}s">6:00 · usual walk · ${D.usual.toFixed(1)}°C</div>` +
     `<div class="bar b" style="--w:${wB}%;--at:${C.t3 + .3}s">${D.walkH}:00 · with Dhoop · ${D.walk.toFixed(1)}°C</div>`;
 }
+
+if (S.name === "trial") document.getElementById("trial-photo").src = D.photo;
 
 if (S.name === "close") {
   document.getElementById("close-url").textContent = D.url;

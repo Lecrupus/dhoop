@@ -91,7 +91,7 @@ These are drawings, not photos. On our 2 **real** photos Dhoop read 2 exactly an
 | Weather | Real: Open-Meteo's hourly forecast for today |
 | Website clock and waits | Simulated: 6:00 AM, and 20 seconds instead of 15 minutes (labelled) |
 | Sample readings, the son's phone on the website | Samples and a mock-up showing the real alert text (labelled) |
-| Family trial | The team lead's father and grandfather have tried Dhoop and, as the team lead reports it, both responded positively. Informal, and not counted as pilot mornings |
+| Family trial | The team lead's father and grandfather have tried Dhoop. The grandfather, passed on by the team lead: *"मुझे वो … बॉट बहुत पसंद आया!"* ("I really liked that bot!"). Informal, and not counted as pilot mornings ([full note](docs/user-research.md)) |
 | Real mornings | **None counted yet.** The pilot with our own fathers and grandfathers is starting. Only people who join by a one-time team link will be counted, live on the page |
 | Medical review | One recorded call with a 4th-year MBBS student. Informal; not clinical validation |
 

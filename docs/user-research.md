@@ -8,4 +8,10 @@ No names without consent. One row per conversation. Quotes come from an Amazon T
 
 ## Family trial (reported by the team lead, 18 Dec)
 
-The team lead's father and grandfather tried Dhoop, and the team lead reports that both responded very positively. This is a family member's summary, not their own words, so it isn't quoted anywhere. Their own words, and anything that confused them, go here once collected.
+The team lead's father and grandfather tried Dhoop, and the team lead reports that both responded very positively. The father's response is a family member's summary, so it isn't quoted.
+
+| Who (role) | What he said, as the team lead sent it to us | Meaning | What we changed |
+|---|---|---|---|
+| Grandfather of a team member | "अरे बेटा! मुझे वो बो वाला बॉट बहुत पसंद आया! 😄" | "Oh, son! I really liked that [BP] bot!" ("बो" is as received; we read it as "BP") | Nothing yet: we still need to ask what confused him |
+
+One warm reaction from a relative, passed on by family. It shows he liked it, not that it helped his health.

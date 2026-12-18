@@ -154,6 +154,12 @@ EDIT = [
             (0, f"On {SYN_N} drawn screens, {SYN_OK} exact and none wrong. Plain OCR: {OCR_OK}."),
             (0, f"Friday's walk would be {spoken(GAIN)} degrees warmer: a forecast, not a health result.")]),
 
+  dict(id="trial", beat="Family trial, in his words", kind="scene", fit=0.4,
+       criterion="Idea & Impact: a real elder's reaction, labelled for what it is",
+       screen="Papa's real BP photo beside the grandfather's words: 'मुझे वो … बॉट बहुत पसंद आया!' (I really liked that bot!), labelled as passed on by family",
+       data=lambda: dict(photo=img64(ROOT / "eval/photos/real-02.jpg")),
+       say=[(0.3, "A grandfather in our family tried it too. His words: I really liked that bot!")]),
+
   dict(id="close", beat="Close", kind="scene", fit=1.7, fade_out=0.8,
        criterion="Demo Video: memorable close, links",
        screen="'धूप आने दीजिए। Let the sun come up first.' · live URL · @DhoopSubahBot · QR code · Team DweepLakhsa",
@@ -237,6 +243,8 @@ def cap_png(text, small, where):
     return f'<div class=cap style="{box}">{text}{sub}</div>'
 
 def main():
+    # --only trial,close: re-render those segments and reuse the rest (only if nothing else in EDIT changed)
+    only = set(sys.argv[2].split(",")) if sys.argv[1:2] == ["--only"] else set()
     WORK.mkdir(parents=True, exist_ok=True)
     cards, t = [], 0.0
     for s in EDIT:
@@ -356,7 +364,7 @@ def main():
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(3) as ex:
-        segs = list(ex.map(render, EDIT))
+        segs = list(ex.map(lambda s: render(s) if not only or s["id"] in only else WORK / f"seg-{s['id']}.mp4", EDIT))
 
     lst = WORK / "segs.txt"; lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in segs))
     silent = WORK / "video-silent.mp4"
@@ -424,6 +432,7 @@ Rules (CLAUDE.md §10): problem by 0:12, AWS by 0:30, product by 0:50, 15–25 s
 - **Family loop:** a real AWS Step Functions run started from the site. Its rest is 20 s instead of 15 min, and 15 s of that wait is cut and labelled. The son's phone is a mock-up showing the real alert text.
 - **It failed for real:** the 18 Dec, 06:45 IST run is a real `FAILED` execution. The two tests ran on live AWS the same day at 16:57 with a throwaway profile (`docs/safety-audit.md`).
 - **Consoles:** real AWS console screens in ap-southeast-2, shown as stills with a slow zoom; account details are cropped out.
+- **Family trial:** the grandfather's words reached us through his family as text; the photo beside them is Papa's machine, not his. "…" replaces one garbled word (`docs/user-research.md`).
 - **Tally:** the temperature gain is a forecast for one morning, not a health outcome. The drawn screens are synthetic and labelled as such (`eval/README.md`).
 
 ## Still open
