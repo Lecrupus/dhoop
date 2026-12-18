@@ -115,6 +115,15 @@ Every number on the site and here carries one of three labels.
 | **Simulated** | Website clock and waits | 6:00 AM, and 20 seconds instead of 15 minutes |
 | **Simulated** | The son's phone on the website | A mock-up showing the real alert text |
 
+### Pilot rules, written before the first result
+Committed at midnight on 19 Dec, when the pilot had no readings, so the results can't shape the rules.
+
+- **Who counts:** consenting elders who joined by a one-time team link. Not us, not testers, not visitors.
+- **What counts as a real morning:** one per person per day, from a reading sent between 4 AM and noon.
+- **The question we're asking:** when Dhoop says "wait for the sun", does he wait? We ask him afterwards and count both answers.
+- **What we'll report, good or bad:** mornings, photos read wrongly or asked for again, times told to wait, times he waited, times he didn't.
+- **What it can't show:** a few people over two days can't prove better health. "Warmer" is a forecast difference.
+
 ## Run it
 ```bash
 pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 198 tests, no AWS needed
