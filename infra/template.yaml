@@ -27,6 +27,13 @@ Parameters:
   SecretParam:
     Type: String
     Default: /dhoop/telegram/webhook-secret
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Who gets the alarm emails. Passed at deploy time, never committed. They must click Confirm once.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Globals:
   Function:
@@ -305,6 +312,125 @@ Resources:
   NudgeLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
   RescueLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
   WebLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
+
+  # ---------- alarms: tell the team when Dhoop itself is unwell ----------
+  # Lambda publishes these metrics by itself; no extra role is needed.
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties: {DisplayName: Dhoop alarms}
+  AlarmEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: {TopicArn: !Ref AlarmTopic, Protocol: email, Endpoint: !Ref AlertEmail}
+
+  # Our code catches its errors and logs them, so Lambda's own Errors metric never sees them.
+  WebhookErrorsCaught:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref WebhookLogs
+      FilterPattern: '{ $.event = "update_error" }'
+      MetricTransformations: [{MetricNamespace: Dhoop, MetricName: CaughtErrors, MetricValue: "1", DefaultValue: 0}]
+  WebErrorsCaught:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref WebLogs
+      FilterPattern: '{ $.event = "web_error" }'
+      MetricTransformations: [{MetricNamespace: Dhoop, MetricName: CaughtErrors, MetricValue: "1", DefaultValue: 0}]
+
+  FailedRunAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-failed-run
+      AlarmDescription: A follow-up run died. RescueFn should have restarted it as a family alert; check that it did.
+      Metrics:
+        - {Id: total, Expression: "FILL(failed,0)+FILL(timedout,0)", Label: Dead follow-up runs, ReturnData: true}
+        - Id: failed
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/States, MetricName: ExecutionsFailed, Dimensions: [{Name: StateMachineArn, Value: !Ref FollowUp}]}}
+        - Id: timedout
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/States, MetricName: ExecutionsTimedOut, Dimensions: [{Name: StateMachineArn, Value: !Ref FollowUp}]}}
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  ErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-errors
+      AlarmDescription: A function crashed, or caught an error while handling a message or a page request.
+      Metrics:
+        - {Id: total, Expression: "FILL(webhook,0)+FILL(flow,0)+FILL(nudge,0)+FILL(rescue,0)+FILL(web,0)+FILL(caught,0)", Label: Errors, ReturnData: true}
+        - Id: webhook
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref WebhookFn}]}}
+        - Id: flow
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref FlowFn}]}}
+        - Id: nudge
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref NudgeFn}]}}
+        - Id: rescue
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref RescueFn}]}}
+        - Id: web
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{Name: FunctionName, Value: !Ref WebFn}]}}
+        - Id: caught
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: Dhoop, MetricName: CaughtErrors}}
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  ThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-throttling
+      AlarmDescription: Lambda refused a call. The account allows very few at once, so the 6 AM rush is where this shows first.
+      Metrics:
+        - {Id: total, Expression: "FILL(webhook,0)+FILL(flow,0)+FILL(nudge,0)+FILL(rescue,0)+FILL(web,0)", Label: Throttled calls, ReturnData: true}
+        - Id: webhook
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{Name: FunctionName, Value: !Ref WebhookFn}]}}
+        - Id: flow
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{Name: FunctionName, Value: !Ref FlowFn}]}}
+        - Id: nudge
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{Name: FunctionName, Value: !Ref NudgeFn}]}}
+        - Id: rescue
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{Name: FunctionName, Value: !Ref RescueFn}]}}
+        - Id: web
+          ReturnData: false
+          MetricStat: {Stat: Sum, Period: 300, Metric: {Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{Name: FunctionName, Value: !Ref WebFn}]}}
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  # Nothing running sends no data at all, not a zero, so missing data is the alarm here.
+  NoReminderAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-no-morning-reminder
+      AlarmDescription: No morning reminder or missed-check-in guard ran for a whole day, though someone is enrolled.
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions: [{Name: FunctionName, Value: !Ref NudgeFn}]
+      Statistic: Sum
+      Period: 86400
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      EvaluationPeriods: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlarmTopic]
 
   Dashboard:
     Type: AWS::CloudWatch::Dashboard

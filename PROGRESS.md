@@ -173,3 +173,6 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - **"First real morning" card**, hidden until a pilot elder sends a morning reading *and* says yes to a new bot question (`/share` changes it). It shows date and time, BP level in words, advice, degrees warmer and whether he waited. Never his name or BP numbers. `/delete` removes it.
 - **Counting bug fixed before any pilot data existed:** a reading at any hour counted as a "real morning". Now only 4 AM to noon.
 - Not done: the elder's clip, own-voice narration, two outside testers, YouTube link, team names, public repo. 198 unit tests pass.
+
+## Sat 19 Dec, after midnight IST: alarms written, not yet deployed
+- Four alarms and an email topic in `infra/template.yaml` (`ARCHITECTURE.md`, decision 13). 200 unit tests pass. **Waiting for the team's OK to create them in AWS.**

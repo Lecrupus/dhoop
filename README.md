@@ -21,7 +21,7 @@
 | **Idea and impact** | One man, one cold morning, one decision. Cited figures for mornings as cold as his. Five rules changed after a medical student's review, one after a doctor's advice | [The problem](#the-problem) · [What people changed](#what-people-changed) | 0:00, 1:57, 2:40 |
 | **Built on AWS** | Take Bedrock away and the photo stops working: plain OCR read 53 of 192 hard screens, Dhoop 191. Step Functions waits for a person; EventBridge restarts a run that dies | [The comparison](#does-bedrock-earn-its-place) · [Each service's job](#where-aws-fits) | 0:25, 0:55, 1:35, 2:09 |
 | **Design and usability** | No login. Hindi first, spoken aloud. One answer, one next step, and numbers he can correct | Steps 1 to 3 above, on a phone | 0:18, 0:39 |
-| **Execution** | 198 unit tests and 16 browser checks against the live site. It failed once for real, so we fixed it and then broke it on purpose | [Silence is the alarm](#silence-is-the-alarm) · [tests/](tests/) · [safety audit](docs/safety-audit.md) | 1:19 |
+| **Execution** | 200 unit tests and 16 browser checks against the live site. It failed once for real, so we fixed it and then broke it on purpose | [Silence is the alarm](#silence-is-the-alarm) · [tests/](tests/) · [safety audit](docs/safety-audit.md) | 1:19 |
 | **Demo video** | A real photo read live, a real Step Functions run and real AWS consoles. Nothing sped up; every cut is labelled | [ADD LINK] · [script](docs/demo-script.md) | all |
 
 ## The problem
@@ -110,7 +110,7 @@ Every number on the site and here carries one of three labels.
 | **Real** | Medical advice | One recorded call with a 4th-year MBBS student, and a doctor on the 160/100 limit: *"a solid middle ground—just make the cutoff adjustable per user if a doctor wants it lower"*. We did. Passed on by the team lead; informal, not clinical validation ([notes](docs/user-research.md)) |
 | **Real** | Photo reading, rules, Hindi voice, alerts, weather | The same AWS code for the website and the bot; today's Open-Meteo forecast |
 | **Test** | 191 of 192 hard test screens | Drawn by us, not photos, and also used to improve the reader ([how](eval/README.md)) |
-| **Test** | 198 unit tests, 16 browser checks | Plus failures we caused on purpose on live AWS |
+| **Test** | 200 unit tests, 16 browser checks | Plus failures we caused on purpose on live AWS |
 | **Test** | Sample readings on the website | Typed numbers |
 | **Simulated** | Website clock and waits | 6:00 AM, and 20 seconds instead of 15 minutes |
 | **Simulated** | The son's phone on the website | A mock-up showing the real alert text |
@@ -126,7 +126,7 @@ Committed at midnight on 19 Dec, when the pilot had no readings, so the results 
 
 ## Run it
 ```bash
-pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 198 tests, no AWS needed
+pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 200 tests, no AWS needed
 bash scripts/deploy.sh                                                  # one command, AWS SAM
 npm install && npx playwright test                                      # browser tests on the live URL
 ```

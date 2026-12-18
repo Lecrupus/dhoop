@@ -68,6 +68,8 @@ flowchart LR
 11. **Three numbers or ask again.** A benchmark showed both Nova models and Rekognition can lose the top row of a blurred screen and slide the others up, turning a dangerous reading into a calm one. Home machines always show three numbers, so a reading without a pulse is never trusted. *Rejected:* trusting the model's own confidence, which was 0.95 on the wrong answer.
 12. **The reader was chosen by measurement, and reads twice.** We started on Nova Lite. Our own benchmark showed it confusing 7 with 1, so we compared five Bedrock vision models and switched with one template parameter. Each photo is read twice in parallel and accepted only if both agree, because the last remaining error was random. If the reader says it can't read the screen, we ask for a new photo and never hand it to a weaker model. *Rejected:* Nova Lite and Nova Pro checking each other; they made mostly the same mistakes.
 
+13. **Four alarms, each for something that would otherwise be silent.** A dead follow-up run; any function error; a throttled call; and no morning reminder for a whole day. Two traps shaped them: our code catches its errors and logs them, so Lambda's own `Errors` metric misses those and a log metric filter counts them; and a function that never runs sends *no data*, not zero, so for the reminder missing data is the alarm. *Rejected:* "invocations = 0" on the decision function, which would go off every quiet night.
+
 ## Privacy and safety
 
 - Consent comes first, in Hindi; declining stores nothing. Family members consent separately through a one-time link that expires in 2 days.

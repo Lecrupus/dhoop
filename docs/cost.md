@@ -32,4 +32,5 @@ AWS public price list for ap-southeast-2 (Sydney), read 18 Dec 2026. On-demand, 
 ## Guards
 - Judge page: 40 tries per network per day; 500 AI photo reads per day in total; API throttled at 10 requests a second (burst 20).
 - In-region models only. The account's fixed limits are 100 Qwen3-VL and 10 Nova Lite requests a minute, so about 50 photos a minute; beyond that the backup reader steps in.
+- Four CloudWatch alarms read 14 metrics in total. CloudWatch bills standard alarms per metric, at roughly $0.10 a month each before the free tier: under $2 a month.
 - Budget alarms at $5 / $10 / $25 are proposed and wait for the team's OK.
