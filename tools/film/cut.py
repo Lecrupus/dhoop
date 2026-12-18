@@ -29,7 +29,7 @@ RD, DEC = W1["reading"], W1["decision"]
 USUAL, WALK_H, WALK_T = FC[6], DEC["walk_after_hour"], DEC["temp_at_walk_c"]
 GAIN = round(WALK_T - USUAL, 1)
 DATE = W1["now"][:10]                       # the forecast's own date
-UNIT_TESTS = 183                            # tests/unit, `python -m pytest -q` (18 Dec)
+UNIT_TESTS = 195                            # tests/unit, `python -m pytest -q` (18 Dec)
 
 
 def bench(name, reader):

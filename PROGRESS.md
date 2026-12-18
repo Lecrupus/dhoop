@@ -163,3 +163,6 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - **Deployed and live (c081bba).** 183 unit tests pass. The chest pain run, the 159/99 note and the 300/20 message were checked on the live functions through AWS; the page itself at 360 and 1280 px with stand-in answers.
 - **Not done:** 12 of 16 live browser tests could not run (HTTP 429, our network's 40 demo checks for today are used up; the 4 that need no check pass). Re-run after 05:30 IST on 19 Dec.
 - Video: the test count on the tally now says 183. Its website clips were recorded before these page changes.
+
+## Fri 18 Dec, late evening IST: a personal BP limit
+- `/limit` in the bot lowers one person's "wait for warmth" line to 150/95 or 140/90 if his doctor said so; never above 160/100. Default unchanged. Why: `docs/rules.md`. 195 unit tests pass. The adviser's qualification is unknown, so it isn't recorded as a medical review.

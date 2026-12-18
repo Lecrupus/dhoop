@@ -30,6 +30,6 @@ He agreed to his words being shown publicly without his name (confirmed by the t
 | The chest pain box was below the buttons and stayed ticked | It is above them, and clears after each check. Correcting a number keeps it |
 | 300/20 typed: "New photo needed" | "Check the numbers" |
 | Small text; codes such as `chest_pain` in messages | Larger text; plain words |
-| 159/99 is green, without saying it is close to 160/100 | Dhoop now says so, and to walk gently. Whether the line itself is right is an open question for a doctor (`docs/rules.md`) |
+| 159/99 is green, without saying it is close to 160/100 | Dhoop now says so, and to walk gently. Each person's limit can also be lowered in the bot, if his doctor says so (`docs/rules.md`) |
 
 It also read a clean generated image correctly (157/93/71) and confirmed that a picture that isn't a BP machine is refused. It could not judge the Hindi voice. **Still needed: real people trying it cold.**

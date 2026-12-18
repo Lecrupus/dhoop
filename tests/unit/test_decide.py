@@ -211,3 +211,17 @@ def test_never_walk_now_at_night_even_if_the_night_is_mild(bp):
 def test_green_says_so_when_the_bp_is_close_to_the_limit(bp, near):
     d = decide(Reading(*bp, 72), AT_6, MILD)
     assert d.level == "green" and ("160/100 की सीमा के पास" in d.card_hi) == near and ("Close to" in d.detail_en) == near
+
+
+@pytest.mark.parametrize("limit,bp,level", [
+    (None, (145, 85), "green"), ((150, 95), (145, 85), "green"), ((140, 90), (145, 85), "yellow"), ((140, 90), (130, 90), "yellow"),
+    ((150, 95), (150, 80), "yellow"), ((140, 90), (182, 90), "red"),
+    ((200, 120), (165, 85), "yellow"), (("x",), (165, 85), "yellow"), ([], (165, 85), "yellow")])   # never above 160/100
+def test_his_own_limit_can_only_be_lower(limit, bp, level):
+    assert decide(Reading(*bp, 72), AT_6, MILD, limit=limit).level == level
+
+
+def test_his_own_limit_is_named():
+    d = decide(Reading(145, 85, 72), AT_6, MILD, limit=(140, 90))
+    assert "आपके लिए तय सीमा" in d.card_hi and "140/90" in d.detail_en
+    assert "140/90 की सीमा के पास" in decide(Reading(132, 84, 72), AT_6, MILD, limit=(140, 90)).card_hi

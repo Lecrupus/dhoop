@@ -22,7 +22,10 @@ PULSE_LOW = 50            # pulse < 50
 PULSE_HIGH = 120          # pulse > 120
 PULSE_FAST = 100          # resting pulse > 100: yellow (medical reviewer, 17 Dec)
 ABOVE_OWN_NORMAL = 25     # systolic this far above his own normal
-NEAR_SYS, NEAR_DIA = 150, 95   # still green, but say out loud that it is close to 160/100
+# His doctor may want a lower line than 160/100 (heart disease, diabetes, an old stroke). It can
+# only go down: nobody can set a limit that lets a walk through at 160/100 or above.
+LIMITS = ((HIGH_SYS, HIGH_DIA), (150, 95), (140, 90))
+NEAR_BY = (10, 5)         # still green, but within this of his limit: say so
 COLD_NOW_C = 10.0         # below this now: wait for the sun
 WARM_ENOUGH_C = 12.0      # first hour at or above this is the walk window
 LAST_WALK_HOUR = 16       # don't suggest a walk at or after 16:00
@@ -115,6 +118,15 @@ def validate(reading: Reading) -> None:
         raise ImplausibleReading("systolic must be above diastolic")
 
 
+def safe_limit(limit: Optional[Sequence[int]]) -> tuple:
+    """One of LIMITS. Anything else, such as a damaged profile, means the default."""
+    try:
+        pair = (int(limit[0]), int(limit[1]))
+    except (TypeError, ValueError, IndexError, KeyError):
+        return LIMITS[0]
+    return pair if pair in LIMITS else LIMITS[0]
+
+
 def _temp_at(forecast: Sequence[HourTemp], hour: int) -> Optional[float]:
     for h in forecast:
         if h.hour == hour:
@@ -140,13 +152,16 @@ def decide(reading: Reading,
            forecast: Optional[Sequence[HourTemp]],
            symptoms: Sequence[str] = (),
            own_normal_systolic: Optional[int] = None,
-           is_recheck: bool = False) -> Decision:
+           is_recheck: bool = False,
+           limit: Optional[Sequence[int]] = None) -> Decision:
     """Decide walk now / wait for warmth / rest / call 112.
 
     `now` is local time (IST). `forecast` is today's hourly temperature for his
     location, or None if the weather data is missing or stale.
     """
     validate(reading)
+    high_sys, high_dia = safe_limit(limit)
+    own_limit = (high_sys, high_dia) != LIMITS[0]
     checked: list[str] = []
     bp_text = f"{reading.systolic}/{reading.diastolic}"
     pulse_text = f", धड़कन {reading.pulse}" if reading.pulse else ""
@@ -181,10 +196,13 @@ def decide(reading: Reading,
     checked.append("R4_HIGH_OR_ABOVE_NORMAL")
     above_normal = (own_normal_systolic is not None
                     and reading.systolic >= own_normal_systolic + ABOVE_OWN_NORMAL)
-    high = reading.systolic >= HIGH_SYS or reading.diastolic >= HIGH_DIA
+    high = reading.systolic >= high_sys or reading.diastolic >= high_dia
     if high or above_normal or pulse_fast:
         if high:
             why_hi, why_en = "यह ज़्यादा है।", f"BP {bp_text} is in the {HIGH_SYS}/{HIGH_DIA} band."
+            if own_limit:
+                why_hi = "यह आपके लिए तय सीमा पर या उससे ऊपर है।"
+                why_en = f"BP {bp_text} is at or above his own limit, {high_sys}/{high_dia}."
         elif above_normal:
             why_hi = "यह आपके सामान्य BP से काफ़ी ज़्यादा है।"
             why_en = f"Systolic {reading.systolic} is {ABOVE_OWN_NORMAL}+ above his normal {own_normal_systolic}."
@@ -242,17 +260,17 @@ def decide(reading: Reading,
             detail_en=f"BP {bp_text} is in range, but it is after {LAST_WALK_HOUR}:00, when Dhoop never suggests an outdoor walk.",
             temp_now_c=temp_now, rules_checked=checked)
     temp_words = f" अभी बाहर {_deg(temp_now)} डिग्री है।" if temp_now is not None else ""
-    near = reading.systolic >= NEAR_SYS or reading.diastolic >= NEAR_DIA
-    near_hi = f" BP {HIGH_SYS}/{HIGH_DIA} की सीमा के पास है, इसलिए आज धीरे चलिए।" if near else ""
+    near = reading.systolic >= high_sys - NEAR_BY[0] or reading.diastolic >= high_dia - NEAR_BY[1]
+    near_hi = f" BP {high_sys}/{high_dia} की सीमा के पास है, इसलिए आज धीरे चलिए।" if near else ""
     near_say = " BP ज़्यादा वाली सीमा के पास है, इसलिए आज धीरे चलिए।" if near else ""
-    near_en = f" Close to the {HIGH_SYS}/{HIGH_DIA} limit, so walk gently." if near else ""
+    near_en = f" Close to the {high_sys}/{high_dia} limit, so walk gently." if near else ""
     return Decision(
         level=GREEN, rule="R6_WALK_NOW",
         title_hi="अभी वॉक पर जा सकते हैं",
         speech_hi=f"{_bp_speech(reading)}{near_say}{temp_words} आप अभी वॉक पर जा सकते हैं। टोपी, मफ़लर और गरम कपड़े पहनकर जाइए। तबीयत ठीक न लगे, तो मत जाइए।",
         card_hi=f"BP {bp_text}{pulse_text}।{near_hi}{temp_words} टोपी, मफ़लर, गरम कपड़े पहनकर जाइए। {UNWELL_HI}",
         title_en="OK to walk now",
-        detail_en=f"BP {bp_text} below {HIGH_SYS}/{HIGH_DIA}; now {temp_now if temp_now is not None else '?'}°C ≥ {COLD_NOW_C:g}°C.{near_en}",
+        detail_en=f"BP {bp_text} below {high_sys}/{high_dia}; now {temp_now if temp_now is not None else '?'}°C ≥ {COLD_NOW_C:g}°C.{near_en}",
         walk_after_hour=now_hour, temp_now_c=temp_now, temp_at_walk_c=temp_now,
         rules_checked=checked)
 

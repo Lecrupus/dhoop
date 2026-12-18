@@ -457,3 +457,20 @@ def test_no_icon_is_an_ordinary_reading(deps):
     onboard(deps)
     assert bot.handle_update(photo(ELDER, 132, 84, 72), deps) != "decision:red"
     assert deps.store.recent_readings(deps.key(ELDER), 1)[0]["irregular_beat"] is False
+
+
+def test_a_doctor_can_have_the_limit_lowered_and_it_changes_his_answer(deps):
+    onboard(deps)
+    key = deps.key(ELDER)
+    assert bot.handle_update(msg(ELDER, "/limit"), deps) == "limit_asked"
+    assert [b[0][1] for b in deps.tg.buttons(ELDER)] == ["lim_160_100", "lim_150_95", "lim_140_90"]
+    assert bot.handle_update(tap(ELDER, "lim_140_90"), deps) == "limit_set"
+    assert deps.store.get_profile(key)["high_limit"] == [140, 90]
+    bot.handle_update(msg(ELDER, "142 84 72"), deps)
+    assert deps.store.recent_readings(key, 1)[0]["rule"].startswith("R4")
+    bot.handle_update(tap(ELDER, "lim_200_120"), deps)        # a forged button can't raise it
+    assert deps.store.get_profile(key)["high_limit"] == [160, 100]
+
+
+def test_limit_needs_setup_first(deps):
+    assert bot.handle_update(msg(ELDER, "/limit"), deps) == "limit_needs_start"

@@ -30,6 +30,7 @@ CONSENT_HI = (
 HELP_HI = ("BP नापिए → स्क्रीन की फ़ोटो भेजिए → मैं बोलकर बताऊँगी।\n"
            "नंबर लिखकर भी भेज सकते हैं: 140 90 72\n"
            "तबीयत ठीक न लगे: नीचे 🆘 दबाइए, या बोलकर वॉइस नोट भेजिए।\n"
+           "/limit: डॉक्टर ने आपके लिए BP की सीमा कम रखने को कहा हो तो\n"
            "/family: परिवार के लिए लिंक · /delete: सब मिटाइए · /start: फिर से शुरू")
 LEVEL_ICON = {d.GREEN: "🟢", d.YELLOW: "🟡", d.RED: "🔴", d.EMERGENCY: "🚨"}
 
@@ -95,6 +96,11 @@ def handle_update(update: dict, deps: Deps) -> str:
                               "हर संदेश पर लिखा रहेगा। बंद करने के लिए फिर /demo भेजिए।" if prof["demo_speed"]
                      else "डेमो टाइमर बंद: असली समय वापस।")
         return "demo_on" if prof["demo_speed"] else "demo_off"
+    if text == "/limit":
+        if prof and prof.get("step") == "done":
+            return _ask_limit(chat_id, prof, deps)
+        deps.tg.send(chat_id, "पहले /start से शुरू कीजिए।")
+        return "limit_needs_start"
     if text == "/family":
         if prof and prof.get("step") == "done":
             return _send_family_link(chat_id, key, deps)
@@ -167,6 +173,16 @@ def _start(chat_id, deps: Deps, pilot: bool = False) -> str:
     deps.store.put_profile(key, {**prof, "chat_id": chat_id, "step": "consent"})
     deps.tg.send(chat_id, CONSENT_HI, buttons=[[("✅ हाँ, मैं सहमत हूँ", "consent_yes")], [("❌ नहीं", "consent_no")]], md=True)
     return "consent_asked"
+
+
+def _ask_limit(chat_id, prof, deps: Deps) -> str:
+    """The BP from which he waits for warmth. Buttons only, so it can never be mistaken for a reading."""
+    now_s, now_d = d.safe_limit(prof.get("high_limit"))
+    rows = [[(f"{'✅ ' if (s, di) == (now_s, now_d) else ''}{s}/{di}" + (" (आम सीमा)" if (s, di) == d.LIMITS[0] else ""),
+              f"lim_{s}_{di}")] for s, di in d.LIMITS]
+    deps.tg.send(chat_id, f"अभी आपकी सीमा {now_s}/{now_d} है। BP इतना या इससे ज़्यादा हो, तो मैं धूप का इंतज़ार करने को कहती हूँ।\n\n"
+                          "इसे तभी बदलिए जब आपके डॉक्टर ने कहा हो, जैसे दिल की बीमारी, शुगर या पहले के लकवे में।", buttons=rows)
+    return "limit_asked"
 
 
 def _set_location(chat_id, key, prof, lat, lon, place, deps: Deps) -> str:
@@ -310,7 +326,7 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
     now = pipeline.now_ist()
     res = pipeline.run_check(image=image, typed=typed, lat=prof["lat"], lon=prof["lon"], now=now,
                              symptoms=symptoms, own_normal=deps.store.own_normal_systolic(key, prof),
-                             is_recheck=recheck_token is not None, clients=deps.clients)
+                             is_recheck=recheck_token is not None, clients=deps.clients, limit=prof.get("high_limit"))
     if not res["ok"]:
         if recheck_token:   # put it back: we're still waiting for a readable re-check
             deps.store.put_token(key, "RECHECK", recheck_token)
@@ -601,6 +617,14 @@ def _on_button(cb: dict, deps: Deps) -> str:
         return "normal_asked"
     if data == "normal_skip":
         return _finish_onboarding(chat_id, key, prof, deps)
+    if data.startswith("lim_") and prof.get("step") == "done":
+        s, di = d.safe_limit(data[4:].split("_"))
+        prof["high_limit"] = [s, di]
+        deps.store.put_profile(key, prof)
+        pipeline.log("limit_set", limit=f"{s}/{di}")
+        deps.tg.send(chat_id, f"✅ आपकी सीमा अब {s}/{di} है। BP इतना या इससे ज़्यादा होने पर मैं धूप का इंतज़ार करने को कहूँगी। "
+                              "बदलने के लिए /limit लिखिए।")
+        return "limit_set"
     if data == "sym":
         rows = [[(label, f"s_{code}")] for code, label in d.SYMPTOMS.items()]
         rows.append([("✅ कुछ नहीं, बस ठीक नहीं लग रहा", "s_none")])

@@ -17,7 +17,7 @@
 | Idea and impact | One person, one winter moment; cited figures that match his temperatures; rules reviewed by a medical student, and five changes made because of it |
 | Built on AWS | Bedrock does what plain OCR can't (191 vs 53 of 192 hard screens); Step Functions and EventBridge keep the promise when things break |
 | Design and usability | No login, Hindi first, the photo button on the first phone screen, one answer and one next action |
-| Execution | 183 unit tests, 16 browser checks on the live URL, and failures we caused on purpose in live AWS |
+| Execution | 195 unit tests, 16 browser checks on the live URL, and failures we caused on purpose in live AWS |
 | Demo video | [ADD LINK] · [script](docs/demo-script.md) |
 
 ## The problem
@@ -97,7 +97,7 @@ These are drawings, not photos. On our 2 **real** photos Dhoop read 2 exactly an
 
 ## Run it
 ```bash
-pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 183 tests, no AWS needed
+pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 195 tests, no AWS needed
 bash scripts/deploy.sh                                                  # one command, AWS SAM
 npm install && npx playwright test                                      # browser tests on the live URL
 ```

@@ -8,10 +8,10 @@ AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decid
 | R1B_STOP_WALK | Dizziness or loss of balance, fever, or the machine's irregular-heartbeat icon (reported by him, or seen on the photo by Bedrock; "not sure" counts as not seen), **with no R1 symptom** | 🔴 "Baith jaiye, aaj walk nahi." Family alerted at once. 112 if chest pain, breathlessness, cold sweat or vomiting come with it | Reviewer: keep dizziness alone as "sit down and alert family" unless paired with other red flags [R]. Until 17 Dec dizziness was 112 |
 | R2_SEVERE_HIGH | Systolic ≥ 180 or diastolic ≥ 110 | 🔴 No walk. Rest 15 min, re-measure. Still out of range, or no photo in 20 min → family | ISH 2020 treats ≥ 180/110 as the level where a single reading can matter [1] |
 | R3_LOW_OR_PULSE | Systolic < 90, or pulse < 50 or > 120 | 🔴 Same as R2 | Team's starting values, not from a guideline. Reviewer called < 90 "the right red line for 65+" and 50/120 "good cutoffs" [R] |
-| R4_HIGH_OR_ABOVE_NORMAL | Systolic 160–179 or diastolic 100–109 (ISH grade 2 [1]), **or** systolic ≥ 25 above his own normal, **or** resting pulse 101–120 | 🟡 Walk only in the first hour ≥ 12 °C before 4 pm, and only if he feels completely fine, otherwise skip today; none → indoor walking only | Grade 2 band from ISH 2020 [1]. Reviewer: walk later "only if it feels completely fine"; +25 is "a sensible warning"; a resting pulse over 100 is "worth a yellow warning" [R]. "Own normal" is the median of his last 7 non-red readings (needs 3), else the number he gave at sign-up |
+| R4_HIGH_OR_ABOVE_NORMAL | Systolic 160–179 or diastolic 100–109 (ISH grade 2 [1]), **or** at or above a lower limit his doctor asked for, **or** systolic ≥ 25 above his own normal, **or** resting pulse 101–120 | 🟡 Walk only in the first hour ≥ 12 °C before 4 pm, and only if he feels completely fine, otherwise skip today; none → indoor walking only | Grade 2 band from ISH 2020 [1]. Reviewer: walk later "only if it feels completely fine"; +25 is "a sensible warning"; a resting pulse over 100 is "worth a yellow warning" [R]. "Own normal" is the median of his last 7 non-red readings (needs 3), else the number he gave at sign-up |
 | R5_COLD_NOW | BP below those bands, but < 10 °C now | 🟡 "Dhoop aane dijiye": walk after the first hour ≥ 12 °C | Team's starting values; see below |
 | Time of day | Before 05:00 or from 16:00 | No walk is suggested now: at night it names the first warm morning hour, in the evening (R6_TOO_LATE) it says walk indoors and check again tomorrow | A time-of-day bound, not a medical threshold |
-| R6_WALK_NOW | Otherwise | 🟢 Walk now, in a cap, muffler and warm clothes. "Feel unwell? Don't go, press 🆘" (the website says: tell someone at home). From 150 systolic or 95 diastolic it also says the BP is close to the 160/100 limit: walk gently | Reviewer named false reassurance (symptoms with a normal BP) as a top risk [R] |
+| R6_WALK_NOW | Otherwise | 🟢 Walk now, in a cap, muffler and warm clothes. "Feel unwell? Don't go, press 🆘" (the website says: tell someone at home). Close to his limit, it also says so: walk gently (see below) | Reviewer named false reassurance (symptoms with a normal BP) as a top risk [R] |
 
 **Always:**
 - Impossible numbers (systolic not above diastolic, or outside 60–260 / 30–160 / pulse 30–200) are rejected, and he's asked for a new photo, or to retype them if he typed them. Nothing is guessed.
@@ -26,9 +26,13 @@ AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decid
 - **What this does not show:** the paper counts daily temperature and deaths, not walks. Nobody has measured whether walking two hours later prevents anything, and Dhoop does not claim it.
 - **Older adults, outdoor temperature on the day (France, 8,801 people aged 65+):** systolic BP was 8.0 mmHg lower in the warmest fifth of days (≥ 21.2 °C) than in the coldest (< 7.9 °C), and changes were larger in people over 80 [4]. Checked against the abstract, 18 Dec.
 
-## Open question for a doctor
+## Who 160/100 is for, and a lower limit for some
 
-**Is 160/100 the right line between "walk now" and "wait for warmth"?** A reading of 159/99 still gets a green answer. Until a doctor answers, Dhoop says aloud that the reading is close to the limit; the 150/95 cue is the team's own choice, not a guideline number, and nobody has reviewed it. A medical student's review is not enough to settle this.
+160/100 stays the default line between "walk now" and "wait for warmth". For someone with heart disease, diabetes or an earlier stroke, a lower line can be safer, so **each person's limit can be lowered to 150/95 or 140/90** with `/limit` in the Telegram bot, if his doctor has said so. It can never be set above 160/100, and the 180/110 rule and the "+25 above his own normal" rule don't change. Dhoop doesn't ask about illnesses or pick a limit itself.
+
+Within 10 systolic or 5 diastolic of his limit, a green answer also says so, and to walk gently. That margin is the team's own choice.
+
+*Where this came from:* an outside test on 18 Dec questioned a green answer at 159/99. The team lead then passed on advice to keep 160/100 as the default and make it adjustable. We don't know the adviser's qualification, so this is **not** recorded as a doctor's review. A doctor's answer is still wanted.
 
 ## About the 10 °C / 12 °C thresholds
 

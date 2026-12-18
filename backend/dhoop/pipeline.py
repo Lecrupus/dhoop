@@ -35,7 +35,7 @@ def run_check(*, image: Optional[bytes] = None, typed: Optional[tuple] = None,
               lat: float, lon: float, now: Optional[datetime] = None,
               forecast: Optional[list] = None, symptoms=(), own_normal: Optional[int] = None,
               is_recheck: bool = False, clients: dict, speak: bool = True,
-              channel: str = "telegram") -> dict:
+              channel: str = "telegram", limit=None) -> dict:
     """Returns {"ok", "reading", "decision", "audio", "trail", "forecast", "problem"}."""
     now = now or now_ist()
     trail = []
@@ -67,7 +67,7 @@ def run_check(*, image: Optional[bytes] = None, typed: Optional[tuple] = None,
         symptoms = tuple(symptoms) + ("irregular_beat",)
     try:
         dec = d.decide(d.Reading(read.systolic, read.diastolic, read.pulse), now, forecast,
-                       symptoms=symptoms, own_normal_systolic=own_normal, is_recheck=is_recheck)
+                       symptoms=symptoms, own_normal_systolic=own_normal, is_recheck=is_recheck, limit=limit)
     except d.ImplausibleReading as e:
         log("implausible", channel=channel, error=str(e), reading=read.to_dict())
         bad_typed = typed is not None      # no photo was involved, so don't ask for a new one
@@ -90,7 +90,8 @@ def run_check(*, image: Optional[bytes] = None, typed: Optional[tuple] = None,
         model_id=read.model_id, confidence=read.confidence, systolic=read.systolic,
         diastolic=read.diastolic, pulse=read.pulse, temp_now_c=dec.temp_now_c,
         walk_after_hour=dec.walk_after_hour, temp_at_walk_c=dec.temp_at_walk_c,
-        follow_up=dec.follow_up, read_latency_ms=read.latency_ms, irregular_beat=read.irregular_beat)
+        follow_up=dec.follow_up, read_latency_ms=read.latency_ms, irregular_beat=read.irregular_beat,
+        high_limit="{}/{}".format(*d.safe_limit(limit)))
     return {"ok": True, "reading": read.to_dict(), "decision": dec.to_dict(), "audio": audio,
             "symptoms": [s for s in symptoms if s in d.SYMPTOMS],
             "trail": trail, "forecast": [{"hour": h.hour, "temp_c": h.temp_c} for h in (forecast or [])]}
