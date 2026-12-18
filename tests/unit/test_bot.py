@@ -121,8 +121,9 @@ def photo(chat, s, d, p, ihb=False):
     return msg(chat, photo=[{"file_id": "small"}, {"file_id": f"{s}-{d}-{p}" + ("-ihb" if ihb else "")}])
 
 
-def onboard(deps, chat=ELDER):
-    assert bot.handle_update(msg(chat, "/start"), deps) == "consent_asked"
+def onboard(deps, chat=ELDER, pilot=False):
+    start = f"/start pilot_{deps.store.new_pilot_code()}" if pilot else "/start"
+    assert bot.handle_update(msg(chat, start), deps) == "consent_asked"
     assert bot.handle_update(tap(chat, "consent_yes"), deps) == "location_asked"
     assert bot.handle_update(msg(chat, location={"latitude": 25.594, "longitude": 85.137}), deps) == "walk_time_asked"
     assert bot.handle_update(tap(chat, "walk_06:00"), deps) == "walk_len_asked"
@@ -148,7 +149,7 @@ def test_declining_consent_keeps_nothing(deps):
 
 
 def test_cold_morning_photo_says_wait_for_sun_with_voice(deps):
-    onboard(deps)
+    onboard(deps, pilot=True)
     assert bot.handle_update(photo(ELDER, 132, 84, 74), deps) == "decision:yellow"
     card = [t for c, t, _ in deps.tg.sent if c == ELDER and "धूप आने दीजिए" in t]
     assert card and "132/84" in card[0]
@@ -275,7 +276,7 @@ def test_voice_note_without_symptoms_offers_the_button(deps):
 
 
 def test_testers_are_counted_apart_from_real_elders(deps):
-    onboard(deps)
+    onboard(deps, pilot=True)
     assert deps.store.stats()["elders_onboarded"] == 1
     assert bot.handle_update(msg(ELDER, "/test"), deps) == "tester_on"
     bot.handle_update(photo(ELDER, 132, 84, 74), deps)
@@ -284,7 +285,7 @@ def test_testers_are_counted_apart_from_real_elders(deps):
 
 
 def test_late_morning_reading_does_not_claim_a_warmer_walk(deps, monkeypatch):
-    onboard(deps)                                   # usual walk 06:00
+    onboard(deps, pilot=True)                                   # usual walk 06:00
     monkeypatch.setattr(pipeline, "now_ist", lambda: datetime(2026, 12, 18, 8, 0))
     bot.handle_update(photo(ELDER, 164, 96, 78), deps)   # grade 2 at 8 AM -> walk at 9
     assert "warmer_walks_n" not in deps.store.stats()

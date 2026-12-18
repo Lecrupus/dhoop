@@ -2,14 +2,24 @@
 from __future__ import annotations
 
 import json
+import time
+import urllib.error
 import urllib.request
 import uuid
 
 API = "https://api.telegram.org"
+BACKOFF_S = (0.5, 1.5)      # waits between tries; a repeated message is better than a lost alert
+
+
+def _retryable(e: Exception) -> bool:
+    """Network trouble, throttling and Telegram's own errors. Not 4xx: a blocked bot stays blocked."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code == 429 or e.code >= 500
+    return isinstance(e, OSError)      # URLError, TimeoutError, connection resets
 
 
 class Telegram:
-    def __init__(self, token: str, timeout: float = 10.0):
+    def __init__(self, token: str, timeout: float = 6.0):
         self.token = token
         self.timeout = timeout
 
@@ -17,8 +27,14 @@ class Telegram:
         body = json.dumps({k: v for k, v in params.items() if v is not None}).encode()
         req = urllib.request.Request(f"{API}/bot{self.token}/{method}", data=body,
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            return json.loads(r.read())
+        for wait in (*BACKOFF_S, None):
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                    return json.loads(r.read())
+            except Exception as e:
+                if wait is None or not _retryable(e):
+                    raise
+                time.sleep(wait)
 
     def send(self, chat_id, text: str, buttons=None, reply_keyboard=None, remove_keyboard=False, md=False,
              persistent=False):

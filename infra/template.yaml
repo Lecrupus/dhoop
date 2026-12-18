@@ -144,6 +144,7 @@ Resources:
       CodeUri: ../build
       Description: Step Functions tasks - ask for re-check, alert family, notify
       Handler: dhoop.handlers.flow_task
+      Timeout: 90          # three tries per message, several relatives
       LoggingConfig: {LogGroup: !Ref FlowLogs, LogFormat: Text}
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref Table}
@@ -161,6 +162,7 @@ Resources:
       CodeUri: ../build
       Description: EventBridge Scheduler target - "BP check kar lijiye" 15 min before the walk
       Handler: dhoop.handlers.nudge
+      Timeout: 60
       LoggingConfig: {LogGroup: !Ref NudgeLogs, LogFormat: Text}
       Environment:
         Variables:
@@ -171,6 +173,36 @@ Resources:
             - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
             - {Sid: StartMissedCheckin, Effect: Allow, Action: [states:StartExecution], Resource: !Ref FollowUp}
             - {Sid: ReleaseOpenQuestions, Effect: Allow, Action: [states:SendTaskSuccess], Resource: "*"}
+            - Sid: Secrets
+              Effect: Allow
+              Action: [ssm:GetParameter]
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dhoop/*
+
+  RescueFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../build
+      Description: Safety net - when a follow-up run dies, restart it as a family alert
+      Handler: dhoop.handlers.rescue
+      Timeout: 60
+      LoggingConfig: {LogGroup: !Ref RescueLogs, LogFormat: Text}
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref FollowUp
+      Events:
+        FollowUpDied:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source: [aws.states]
+              detail-type: [Step Functions Execution Status Change]
+              detail:
+                status: [FAILED, TIMED_OUT]
+                stateMachineArn: [!Ref FollowUp]
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+        - Statement:
+            - {Sid: RestartAsAlert, Effect: Allow, Action: [states:StartExecution], Resource: !Ref FollowUp}
             - Sid: Secrets
               Effect: Allow
               Action: [ssm:GetParameter]
@@ -196,6 +228,12 @@ Resources:
         Files:
           Type: HttpApi
           Properties: {ApiId: !Ref Api, Method: GET, Path: "/{proxy+}"}
+        RootHead:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: HEAD, Path: /}
+        FilesHead:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: HEAD, Path: "/{proxy+}"}
         ApiPost:
           Type: HttpApi
           Properties: {ApiId: !Ref Api, Method: POST, Path: "/api/{proxy+}"}
@@ -265,6 +303,7 @@ Resources:
   WebhookLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
   FlowLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
   NudgeLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
+  RescueLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
   WebLogs: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 14}}
 
   Dashboard:
@@ -278,7 +317,9 @@ Resources:
           {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Follow-ups (Step Functions)","region":"${AWS::Region}","stat":"Sum","period":3600,
             "metrics":[["AWS/States","ExecutionsStarted","StateMachineArn","${FollowUp}"],[".","ExecutionsSucceeded",".","."],[".","ExecutionsFailed",".","."]]}},
           {"type":"log","x":0,"y":6,"width":24,"height":8,"properties":{"title":"Every decision (CloudWatch Logs)","region":"${AWS::Region}",
-            "query":"SOURCE '${WebhookLogs}' | SOURCE '${WebLogs}' | filter event = 'decision' | fields ts, channel, level, rule, read_path, model_id, systolic, diastolic, temp_now_c, walk_after_hour | sort ts desc | limit 50"}}
+            "query":"SOURCE '${WebhookLogs}' | SOURCE '${WebLogs}' | filter event = 'decision' | fields ts, channel, level, rule, read_path, model_id, systolic, diastolic, temp_now_c, walk_after_hour | sort ts desc | limit 50"}},
+          {"type":"log","x":0,"y":14,"width":24,"height":5,"properties":{"title":"Safety net: failed sends and rescued runs","region":"${AWS::Region}",
+            "query":"SOURCE '${RescueLogs}' | SOURCE '${FlowLogs}' | SOURCE '${WebhookLogs}' | filter event in ['rescue','telegram_failed'] | fields ts, event, result, reason, what, error | sort ts desc | limit 50"}}
         ]}
 
 Outputs:

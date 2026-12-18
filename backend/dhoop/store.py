@@ -7,7 +7,8 @@ Keys (PK / SK):
   FAMCODE#<code>  LINK                 one-time family link code -> elder key (expires in 2 days)
   FAMILY#<key>    PROFILE              a family member: chat_id + which elders they watch
   UPDATE#<id>     SEEN                 Telegram update de-duplication (expires in 1 day)
-  STATS           REAL                 counters for real (non-demo) use
+  PILOTCODE#<c>   LINK                 one-time link for a real, consenting elder (expires in 7 days)
+  STATS           PILOT|VISITOR|TEST   counters: pilot elders (published) | anyone else | team testers
   DEMO#<id>       RUN                  a judge-page demo run (expires in 1 day)
   RATE#<ip>#<day> COUNT                judge-page rate limit
 """
@@ -127,8 +128,18 @@ class Store:
             return None
         return item["elder"]
 
+    # -- pilot links -----------------------------------------------------------
+    def new_pilot_code(self) -> str:
+        code = secrets.token_urlsafe(9).replace("-", "x").replace("_", "y")
+        self.t.put_item(Item={"PK": f"PILOTCODE#{code}", "SK": "LINK", "ttl": int(time.time()) + 7 * 86400})
+        return code
+
+    def use_pilot_code(self, code: str) -> bool:
+        item = self.t.delete_item(Key={"PK": f"PILOTCODE#{code}", "SK": "LINK"}, ReturnValues="ALL_OLD").get("Attributes")
+        return bool(item) and int(item.get("ttl", 0)) >= time.time()
+
     # -- counters -------------------------------------------------------------
-    def bump(self, counters: dict, pk: str = "STATS", sk: str = "REAL"):
+    def bump(self, counters: dict, pk: str = "STATS", sk: str = "VISITOR"):
         if not counters:
             return
         names = {f"#k{i}": k for i, k in enumerate(counters)}
@@ -138,8 +149,11 @@ class Store:
                            ExpressionAttributeNames=names, ExpressionAttributeValues=values)
 
     def stats(self) -> dict:
-        item = self.t.get_item(Key={"PK": "STATS", "SK": "REAL"}).get("Item") or {}
-        return {k: v for k, v in plain(item).items() if k not in ("PK", "SK")}
+        """Published numbers: pilot elders only, plus how many other people tried the bot."""
+        get = lambda sk: plain(self.t.get_item(Key={"PK": "STATS", "SK": sk}).get("Item") or {})
+        out = {k: v for k, v in get("PILOT").items() if k not in ("PK", "SK")}
+        out["visitors"] = max(0, int(get("VISITOR").get("elders_onboarded", 0)))
+        return out
 
     def rate_ok(self, bucket: str, limit: int) -> bool:
         day = time.strftime("%Y-%m-%d")

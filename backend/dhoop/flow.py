@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 from . import pipeline, voice
-from .bot import Deps
+from .bot import Deps, stats_group, tell
 
 RECHECK_HI = "⏰ पंद्रह मिनट हो गए। कृपया दोबारा BP नापकर मशीन की स्क्रीन की फ़ोटो भेजिए।"
 WALK_SAFETY_HI = ("रास्ते में चक्कर, सीने में दर्द या साँस फूले, तो रुकिए, बैठिए, और नीचे 🆘 दबाइए। "
@@ -27,6 +27,8 @@ FAMILY_WHY = {
     "no_recheck": "का BP ज़्यादा था ({reading}) और 20 मिनट में दोबारा नापकर नहीं भेजा",
     "emergency": "ने ख़तरे वाली तकलीफ़ बताई है: {symptom}",
     "stop_walk": "ने तकलीफ़ बताई है: {symptom}। उन्हें बैठने और आज वॉक न करने को कहा है",
+    "unreachable": "तक मेरा संदेश नहीं पहुँच पा रहा, इसलिए पता नहीं कि वे ठीक हैं या नहीं",
+    "unreachable_red": "का BP ज़्यादा था ({reading}), और दोबारा नापने का संदेश उन तक नहीं पहुँच पाया",
     "sos": "ने 🆘 दबाया है: तबीयत ठीक नहीं",
     "symptom_silent": "ने तकलीफ़ बताई (\"{heard}\") और फिर जवाब नहीं दिया",
     "missed_checkin": "ने आज सुबह BP चेक नहीं किया, और \"क्या आप ठीक हैं?\" का जवाब भी नहीं दिया",
@@ -86,7 +88,9 @@ def ask(kind: str, token: str, inp: dict, deps: Deps) -> dict:
     elif kind == "ok":
         why = {"walk_watch": "आपने अभी तक वॉक से लौटकर नहीं बताया।",
                "missed_checkin": "आज सुबह BP चेक नहीं हुआ।"}.get(inp.get("follow_up"), "")
-        text = f"🙏 {why} क्या आप ठीक हैं? नीचे दबाइए, नहीं तो मैं आपके परिवार को बता दूँगी।"
+        then = ("नीचे दबाइए, नहीं तो मैं आपके परिवार को बता दूँगी।" if prof.get("family") else
+                "नीचे दबाइए। अभी परिवार का कोई जुड़ा नहीं है: /family से किसी को जोड़िए।")
+        text = f"🙏 {why} क्या आप ठीक हैं? {then}"
         deps.tg.send(chat, text + _tag(inp), buttons=[[("👍 मैं ठीक हूँ", "ok_fine")], [("🆘 मदद चाहिए", "sos")]])
         _say(deps, chat, text[2:])
     return {"ok": True}
@@ -94,7 +98,7 @@ def ask(kind: str, token: str, inp: dict, deps: Deps) -> dict:
 
 # Alerts that exist only because he went quiet. Any reply from him ends these; red BP,
 # SOS and symptom alerts keep repeating until family taps (alert fatigue, 17 Dec review).
-SILENCE_ONLY = ("walk_silent", "missed_checkin")
+SILENCE_ONLY = ("walk_silent", "missed_checkin", "unreachable")
 
 
 def alert_reason(inp: dict) -> str:
@@ -105,6 +109,8 @@ def alert_reason(inp: dict) -> str:
         reason = "symptom_silent"
     if inp.get("follow_up") in ("walk_watch", "missed_checkin"):
         reason = "walk_silent" if inp["follow_up"] == "walk_watch" else "missed_checkin"
+    if "unreachable" in inp:      # we never got the question to him: don't say he ignored it
+        reason = "unreachable_red" if inp.get("follow_up") == "recheck_15m" else "unreachable"
     return reason
 
 
@@ -114,7 +120,7 @@ def family_message(inp: dict, rel: str, n: int) -> str:
     why = FAMILY_WHY[reason].format(reading=latest, symptom=inp.get("symptom_hi", ""),
                                     heard=inp.get("heard", ""), walk_time=inp.get("walk_time_hi", ""))
     again = f" (दोबारा याद दिला रही हूँ: {n + 1})" if n else ""
-    icon = "🟠" if reason in ("missed_checkin", "walk_silent", "stop_walk") else "🔴"
+    icon = "🟠" if reason in ("missed_checkin", "walk_silent", "stop_walk", "unreachable") else "🔴"
     return (f"{icon} धूप अलर्ट{again}\n\n{rel} {why}। कृपया उन्हें अभी फ़ोन कीजिए।\n"
             "बात हो जाने के बाद नीचे का बटन दबाइए, तब तक मैं याद दिलाती रहूँगी।" + _tag(inp))
 
@@ -136,19 +142,57 @@ def alert_family(token: str, inp: dict, deps: Deps) -> dict:
         _succeed(deps, token, {"acked": False, "reason": "no_family"})
         return {"ok": True, "family": 0}
     deps.store.put_token(elder, "ESCALATE", token, why=alert_reason(inp))
+    sent = _tell_family(elder, family, inp, n, deps)
+    if not sent:      # nobody got it: fail the task so Step Functions tries again
+        raise RuntimeError("family alert reached no one")
+    if prof.get("chat_id") and n == 0:
+        if tell(deps, prof["chat_id"], "👨‍👩‍👦 मैंने आपके परिवार को बता दिया है। तब तक बैठकर आराम कीजिए।"):
+            _say(deps, prof["chat_id"], "मैंने आपके परिवार को बता दिया है। तब तक बैठकर आराम कीजिए।")
+    deps.store.bump({"family_alerts": 1}, sk=stats_group(prof))
+    return {"ok": True, "family": sent}
+
+
+def _tell_family(elder: str, family: list, inp: dict, n: int, deps: Deps) -> int:
+    """One relative who blocked the bot must not stop the others from hearing."""
     sent = 0
     for fkey in family:
         fam = deps.store.get_profile(fkey, family=True)
         if not fam:
             continue
         rel = (fam.get("watching") or {}).get(elder, "आपके परिजन")
-        deps.tg.send(fam["chat_id"], family_message(inp, rel, n), buttons=[[("✅ मैंने कॉल कर लिया", f"ack_{elder}")]])
-        sent += 1
-    if prof.get("chat_id") and n == 0:
-        deps.tg.send(prof["chat_id"], "👨‍👩‍👦 मैंने आपके परिवार को बता दिया है। तब तक बैठकर आराम कीजिए।")
-        _say(deps, prof["chat_id"], "मैंने आपके परिवार को बता दिया है। तब तक बैठकर आराम कीजिए।")
-    deps.store.bump({"family_alerts": 1}, sk="TEST" if prof.get("tester") else "REAL")
-    return {"ok": True, "family": sent}
+        sent += tell(deps, fam["chat_id"], family_message(inp, rel, n),
+                     buttons=[[("✅ मैंने कॉल कर लिया", f"ack_{elder}")]])
+    return sent
+
+
+MAX_RESCUES = 2
+
+
+def rescue(inp: dict, event_id: str, status: str, deps: Deps) -> dict:
+    """The safety net. EventBridge calls this when a follow-up run dies for any reason the
+    workflow could not catch. A dead run looks exactly like "all is well", so it becomes an alert."""
+    if inp.get("channel") != "telegram" or not inp.get("user"):
+        pipeline.log("rescue", status=status, result="ignored")
+        return {"ok": True, "rescued": False}
+    n = int(inp.get("rescues") or 0)
+    reason = inp.get("reason")
+    if not reason:
+        reason = ("emergency" if inp.get("level") == "emergency" and inp.get("symptom_hi") else
+                  "unreachable_red" if inp.get("follow_up") == "recheck_15m" or inp.get("level") == "red"
+                  else "unreachable")
+    again = {**inp, "follow_up": "escalate_now", "reason": reason, "rescues": n + 1, "attempts": {"n": 0},
+             "ack_timeout_s": inp.get("ack_timeout_s") or 900}
+    for k in ("recheck_error", "confirm_silent", "walk_silent", "ok_silent", "unreachable", "ack_error"):
+        again.pop(k, None)
+    if n < MAX_RESCUES:
+        deps.clients["sfn"].start_execution(stateMachineArn=deps.cfg["state_machine_arn"],
+                                            name=f"rescue-{event_id}", input=json.dumps(again))
+        pipeline.log("rescue", status=status, result="restarted", reason=reason, rescues=n + 1)
+        return {"ok": True, "rescued": True}
+    prof = deps.store.get_profile(inp["user"]) or {}      # the workflow itself is broken: tell them directly
+    sent = _tell_family(inp["user"], prof.get("family") or [], again, 0, deps)
+    pipeline.log("rescue", status=status, result="told_directly", reason=reason, family=sent)
+    return {"ok": True, "rescued": sent > 0}
 
 
 def notify(kind: str, inp: dict, deps: Deps) -> dict:

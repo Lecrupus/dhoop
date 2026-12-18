@@ -61,7 +61,7 @@ def handle_update(update: dict, deps: Deps) -> str:
         arg = text[6:].strip()
         if arg.startswith("fam_"):
             return _family_start(chat_id, arg[4:], deps)
-        return _start(chat_id, deps)
+        return _start(chat_id, deps, pilot=arg.startswith("pilot_") and deps.store.use_pilot_code(arg[6:]))
     if text == "/delete":
         return _delete(chat_id, deps)
     if text == "/help":
@@ -81,7 +81,7 @@ def handle_update(update: dict, deps: Deps) -> str:
             prof["tester"] = True
             deps.store.put_profile(key, prof)
             if prof.get("step") == "done":   # move him out of the real count
-                deps.store.bump({"elders_onboarded": -1})
+                deps.store.bump({"elders_onboarded": -1}, sk="PILOT" if prof.get("pilot") else "VISITOR")
                 deps.store.bump({"elders_onboarded": 1}, sk="TEST")
         deps.tg.send(chat_id, "🧪 टेस्ट मोड चालू: आपकी रीडिंग असली बुज़ुर्गों की गिनती में नहीं जुड़ेंगी।")
         return "tester_on"
@@ -151,9 +151,19 @@ def handle_update(update: dict, deps: Deps) -> str:
 
 # -- onboarding ---------------------------------------------------------------
 
-def _start(chat_id, deps: Deps) -> str:
+def _start(chat_id, deps: Deps, pilot: bool = False) -> str:
+    """pilot: he opened a one-time link the team made for a real, consenting elder. Only those
+    people count in the published numbers; anyone else who tries the bot is a visitor."""
     key = deps.key(chat_id)
     prof = deps.store.get_profile(key) or {}
+    if pilot:
+        joined = prof.get("step") == "done" and not prof.get("pilot")
+        prof["pilot"] = True
+        if joined:      # already set up: just count him from now on
+            deps.store.put_profile(key, prof)
+            _bump(deps, prof, {"elders_onboarded": 1})
+            tell(deps, chat_id, "✅ आप धूप के पायलट में जुड़ गए। रोज़ की तरह सुबह BP की फ़ोटो भेजिए। 🙏")
+            return "pilot_joined"
     deps.store.put_profile(key, {**prof, "chat_id": chat_id, "step": "consent"})
     deps.tg.send(chat_id, CONSENT_HI, buttons=[[("✅ हाँ, मैं सहमत हूँ", "consent_yes")], [("❌ नहीं", "consent_no")]], md=True)
     return "consent_asked"
@@ -166,6 +176,31 @@ def _set_location(chat_id, key, prof, lat, lon, place, deps: Deps) -> str:
     deps.tg.send(chat_id, "📍 जगह मिल गई।", remove_keyboard=True)
     deps.tg.send(chat_id, "आप रोज़ सुबह कितने बजे वॉक पर जाते हैं?", buttons=rows)
     return "walk_time_asked"
+
+
+def tell(deps: Deps, chat_id, text: str, **kw) -> bool:
+    """Send, but never let a Telegram failure stop what comes after it."""
+    try:
+        deps.tg.send(chat_id, text, **kw)
+        return True
+    except Exception as e:
+        pipeline.log("telegram_failed", what="send", error=type(e).__name__, detail=str(e)[:120])
+        return False
+
+
+def _tell_voice(deps: Deps, chat_id, text: str = "", audio: bytes = b"") -> bool:
+    try:
+        if not audio:
+            from . import voice
+            polly = deps.clients.get("polly")
+            if polly is None:
+                return False
+            audio, _ = voice.speak(text, polly)
+        deps.tg.send_voice(chat_id, audio)
+        return True
+    except Exception as e:
+        pipeline.log("telegram_failed", what="voice", error=type(e).__name__)
+        return False
 
 
 def _finish_onboarding(chat_id, key, prof, deps: Deps) -> str:
@@ -219,11 +254,11 @@ def _delete(chat_id, deps: Deps) -> str:
     n = deps.store.delete_user(key)
     sch = deps.clients.get("scheduler")
     if sch is not None:
-        try:
-            for name in ("nudge", "guard"):
+        for name in ("nudge", "guard"):      # one missing schedule must not keep the other alive
+            try:
                 sch.delete_schedule(Name=f"{name}-{key}", GroupName=deps.cfg.get("schedule_group", "dhoop"))
-        except Exception:
-            pass
+            except Exception as e:
+                pipeline.log("schedule_delete_failed", name=name, error=type(e).__name__)
     deps.tg.send(chat_id, f"🗑️ आपका सारा डेटा मिटा दिया गया ({n} चीज़ें)। फिर से शुरू करने के लिए /start लिखिए।")
     return "deleted"
 
@@ -257,7 +292,7 @@ def _family_link(chat_id, rel_idx: int, code: str, deps: Deps) -> str:
     deps.tg.send(chat_id, f"✅ जुड़ गए। {RELATIONS[rel_idx]} का BP ख़तरे वाला होने पर यहाँ संदेश आएगा।")
     if eprof.get("chat_id"):
         deps.tg.send(eprof["chat_id"], "✅ आपके परिवार का एक सदस्य जुड़ गया है। ज़रूरत पड़ने पर मैं उन्हें बताऊँगी।")
-    deps.store.bump({"family_linked": 1})
+    _bump(deps, eprof, {"family_linked": 1})
     return "family_linked"
 
 
@@ -286,12 +321,9 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
     card = (f"{LEVEL_ICON[dec['level']]} *{dec['title_hi']}*\n\n{dec['card_hi']}\n\n"
             f"पढ़ा गया: {rd['systolic']}/{rd['diastolic']}" + (f", धड़कन {rd['pulse']}" if rd.get("pulse") else "")
             + f"\n_{d.DISCLAIMER_HI}_")
-    deps.tg.send(chat_id, card, buttons=[[("😣 कोई तकलीफ़ है", "sym"), ("✏️ नंबर ग़लत हैं", "fix")]], md=True)
-    if res.get("audio"):
-        deps.tg.send_voice(chat_id, res["audio"])
-
+    # Alarm first, talk second: a Telegram failure below must never cancel a follow-up.
     _record(key, prof, now, res, deps)
-
+    walk = False
     if recheck_token:
         _sfn_success(deps, recheck_token, {"level": dec["level"], "reading": f"{rd['systolic']}/{rd['diastolic']}"})
     elif dec["follow_up"] in ("recheck_15m", "escalate_now"):
@@ -303,6 +335,11 @@ def _check(chat_id, key, prof, deps: Deps, photo_id=None, typed=None, symptoms=(
         _start_followup(key, dec, rd, now, deps, prof=prof, **extra)
     elif dec["level"] in (d.GREEN, d.YELLOW) and dec["walk_after_hour"] is not None and (
             4 <= now.hour < 12 or prof.get("demo_speed")):
+        walk = True
+    tell(deps, chat_id, card, buttons=[[("😣 कोई तकलीफ़ है", "sym"), ("✏️ नंबर ग़लत हैं", "fix")]], md=True)
+    if res.get("audio"):
+        _tell_voice(deps, chat_id, audio=res["audio"])
+    if walk:      # after the card, so "walk now" never arrives before the answer
         _release_pending(key, deps, "new_reading")     # one walk watch at a time
         _start_followup(key, {**dec, "follow_up": "walk_watch"}, rd, now, deps, prof=prof)
     return "decision:" + dec["level"]
@@ -339,9 +376,14 @@ def _record(key, prof, now: datetime, res: dict, deps: Deps):
     _bump(deps, prof, counters)
 
 
+def stats_group(prof: Optional[dict]) -> str:
+    """PILOT: real elders who joined by a team link. TEST: /test profiles. VISITOR: anyone else."""
+    prof = prof or {}
+    return "TEST" if prof.get("tester") else "PILOT" if prof.get("pilot") else "VISITOR"
+
+
 def _bump(deps: Deps, prof: Optional[dict], counters: dict):
-    """Real elders count in STATS/REAL; team testers (/test) count separately in STATS/TEST."""
-    deps.store.bump(counters, sk="TEST" if (prof or {}).get("tester") else "REAL")
+    deps.store.bump(counters, sk=stats_group(prof))
 
 
 def followup_payload(user: str, dec: dict, rd: dict, now: datetime, channel: str,
@@ -409,20 +451,13 @@ def _emergency(chat_id, key, prof, code: str, last: Optional[dict], deps: Deps) 
     """A warning symptom: no BP needed. 112 + family now, or for a stop-walk symptom
     (dizziness, fever, irregular-beat icon) sit down + family now."""
     dec = d.emergency([code]).to_dict()
-    deps.tg.send(chat_id, f"{LEVEL_ICON[dec['level']]} *{dec['title_hi']}*\n\n{dec['card_hi']}", md=True)
-    polly = deps.clients.get("polly")
-    if polly is not None:
-        from . import voice
-        try:
-            audio, _ = voice.speak(dec["speech_hi"], polly)
-            deps.tg.send_voice(chat_id, audio)
-        except Exception:
-            pass
     pipeline.log("decision", channel="telegram", level=dec["level"], rule=dec["rule"], symptom=code)
     _bump(deps, prof, {f"level_{dec['level']}": 1})
     rd = {"systolic": last["systolic"], "diastolic": last["diastolic"]} if last else {"systolic": "?", "diastolic": "?"}
     _release_pending(key, deps, "emergency")
     _start_followup(key, dec, rd, pipeline.now_ist(), deps, prof=prof, reason="emergency" if dec["level"] == d.EMERGENCY else "stop_walk", symptom_hi=d.SYMPTOMS[code])
+    tell(deps, chat_id, f"{LEVEL_ICON[dec['level']]} *{dec['title_hi']}*\n\n{dec['card_hi']}", md=True)
+    _tell_voice(deps, chat_id, dec["speech_hi"])
     return f"decision:{dec['level']}"
 
 
@@ -443,9 +478,9 @@ def _elder_is_back(chat_id, key, prof, deps: Deps) -> bool:
         fam = deps.store.get_profile(fkey, family=True)
         if fam:
             rel = (fam.get("watching") or {}).get(key, "आपके परिजन")
-            deps.tg.send(fam["chat_id"], f"✅ {rel} ने अभी बॉट पर जवाब दे दिया है, इसलिए अब मैं दोबारा याद नहीं "
+            tell(deps, fam["chat_id"], f"✅ {rel} ने अभी बॉट पर जवाब दे दिया है, इसलिए अब मैं दोबारा याद नहीं "
                                          "दिलाऊँगी। फिर भी एक बार फ़ोन करके हाल पूछ लें तो अच्छा।")
-    deps.tg.send(chat_id, "👍 आपके परिवार को बता दिया है कि आपने जवाब दे दिया।")
+    tell(deps, chat_id, "👍 आपके परिवार को बता दिया है कि आपने जवाब दे दिया।")
     _bump(deps, prof, {"silence_alerts_ended_by_reply": 1})
     pipeline.log("silence_alert_ended", why=item.get("why"))
     return True
@@ -453,16 +488,9 @@ def _elder_is_back(chat_id, key, prof, deps: Deps) -> bool:
 
 def _sos(chat_id, key, prof, deps: Deps) -> str:
     """One tap, nothing to read: tell him to sit, and alert family now."""
-    text = "मैं आपके परिवार को अभी बता रही हूँ। बैठ जाइए या लेट जाइए। सीने में दर्द या साँस फूले तो 112 पर कॉल कीजिए।"
-    deps.tg.send(chat_id, "🆘 " + text)
-    polly = deps.clients.get("polly")
-    if polly is not None:
-        from . import voice
-        try:
-            audio, _ = voice.speak(text, polly)
-            deps.tg.send_voice(chat_id, audio)
-        except Exception:
-            pass
+    text = (("मैं आपके परिवार को अभी बता रही हूँ। " if prof.get("family") else
+             "अभी परिवार का कोई जुड़ा नहीं है, इसलिए ख़ुद किसी अपने को फ़ोन कीजिए। ")
+            + "बैठ जाइए या लेट जाइए। सीने में दर्द या साँस फूले तो 112 पर कॉल कीजिए।")
     pipeline.log("sos", channel="telegram")
     _bump(deps, prof, {"sos": 1})
     _release_pending(key, deps, "sos")
@@ -470,6 +498,8 @@ def _sos(chat_id, key, prof, deps: Deps) -> str:
     rd = {"systolic": last["systolic"], "diastolic": last["diastolic"]} if last else {"systolic": "?", "diastolic": "?"}
     _start_followup(key, {"follow_up": "escalate_now", "level": "emergency"}, rd, pipeline.now_ist(), deps,
                     prof=prof, reason="sos")
+    tell(deps, chat_id, "🆘 " + text)
+    _tell_voice(deps, chat_id, text)
     return "sos"
 
 
@@ -494,7 +524,7 @@ def _hear(chat_id, key, file_id: str, deps: Deps) -> str:
 
 def _symptom_check(chat_id, key, text: str, deps: Deps, said: str) -> str:
     """Voice note (transcribed) or typed words -> possible warning signs -> he confirms by button;
-    silence for 2 min alerts family."""
+    silence for 3 min alerts family."""
     from . import symptoms
     found = symptoms.find_symptoms(text)
     if not found:
@@ -505,11 +535,11 @@ def _symptom_check(chat_id, key, text: str, deps: Deps, said: str) -> str:
     rows.append([("❌ नहीं, ऐसा कुछ नहीं", "s_none")])
     prof = deps.store.get_profile(key) or {}
     demo = "\n\n🎬 डेमो टाइमर: समय छोटा किया गया है (असली में मिनट)।" if prof.get("demo_speed") else ""
-    deps.tg.send(chat_id, f"{said}: “{text}”\n\nक्या आपको यह तकलीफ़ है? दबाइए। "
-                          "2 मिनट में जवाब नहीं आया तो मैं आपके परिवार को बता दूँगी।" + demo, buttons=rows)
     _release_pending(key, deps, "new_voice_note")
     _start_followup(key, {"follow_up": "confirm_symptom", "level": "emergency"}, {"systolic": "?", "diastolic": "?"},
                     pipeline.now_ist(), deps, prof=prof, heard=text[:120])
+    tell(deps, chat_id, f"{said}: “{text}”\n\nक्या आपको यह तकलीफ़ है? दबाइए। "
+                        "3 मिनट में जवाब नहीं आया तो मैं आपके परिवार को बता दूँगी।" + demo, buttons=rows)
     return "heard:" + ",".join(found)
 
 
@@ -518,7 +548,10 @@ def _symptom_check(chat_id, key, text: str, deps: Deps, said: str) -> str:
 def _on_button(cb: dict, deps: Deps) -> str:
     chat_id = cb["message"]["chat"]["id"]
     data = cb.get("data", "")
-    deps.tg.answer_callback(cb["id"])
+    try:      # only stops the button's spinner; Telegram refuses old taps, and a 🆘 tap must still count
+        deps.tg.answer_callback(cb["id"])
+    except Exception as e:
+        pipeline.log("telegram_failed", what="answer_callback", error=type(e).__name__)
     key = deps.key(chat_id)
 
     if data.startswith("rel_"):
@@ -529,7 +562,7 @@ def _on_button(cb: dict, deps: Deps) -> str:
         token = deps.store.pop_token(elder, "ESCALATE")
         if token:
             _sfn_success(deps, token, {"acked": True})
-            deps.store.bump({"family_acks": 1})
+            _bump(deps, deps.store.get_profile(elder), {"family_acks": 1})
         deps.tg.send(chat_id, "🙏 धन्यवाद। आपने कॉल कर लिया, यह दर्ज हो गया।")
         return "family_acked"
 

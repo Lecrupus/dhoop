@@ -68,10 +68,17 @@
       "Retry": [
         {
           "ErrorEquals": [
-            "Lambda.ServiceException",
-            "Lambda.TooManyRequestsException"
+            "States.Timeout"
           ],
-          "MaxAttempts": 2
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
       "Catch": [
@@ -80,6 +87,13 @@
             "States.Timeout"
           ],
           "ResultPath": "$.recheck_error",
+          "Next": "AlertFamily"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.unreachable",
           "Next": "AlertFamily"
         }
       ],
@@ -119,12 +133,29 @@
       "Retry": [
         {
           "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
             "States.ALL"
           ],
-          "MaxAttempts": 2
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
-      "Next": "Done"
+      "Next": "Done",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": null,
+          "Next": "Done"
+        }
+      ]
     },
     "AlertFamily": {
       "Type": "Task",
@@ -143,10 +174,17 @@
       "Retry": [
         {
           "ErrorEquals": [
-            "Lambda.ServiceException",
-            "Lambda.TooManyRequestsException"
+            "States.Timeout"
           ],
-          "MaxAttempts": 2
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
       "Catch": [
@@ -156,9 +194,22 @@
           ],
           "ResultPath": "$.ack_error",
           "Next": "CountAlert"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.ack_error",
+          "Next": "PauseBeforeRetry"
         }
       ],
       "Next": "FamilyResponded"
+    },
+    "PauseBeforeRetry": {
+      "Type": "Wait",
+      "Comment": "No relative could be messaged. Wait, then count it and try again.",
+      "Seconds": 60,
+      "Next": "CountAlert"
     },
     "CountAlert": {
       "Type": "Pass",
@@ -194,12 +245,29 @@
       "Retry": [
         {
           "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
             "States.ALL"
           ],
-          "MaxAttempts": 2
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
-      "Next": "Done"
+      "Next": "Done",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": null,
+          "Next": "Done"
+        }
+      ]
     },
     "NoAnswer": {
       "Type": "Task",
@@ -216,12 +284,29 @@
       "Retry": [
         {
           "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
             "States.ALL"
           ],
-          "MaxAttempts": 2
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
-      "Next": "Done"
+      "Next": "Done",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": null,
+          "Next": "Done"
+        }
+      ]
     },
     "Done": {
       "Type": "Succeed"
@@ -244,10 +329,17 @@
       "Retry": [
         {
           "ErrorEquals": [
-            "Lambda.ServiceException",
-            "Lambda.TooManyRequestsException"
+            "States.Timeout"
           ],
-          "MaxAttempts": 2
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
       "Catch": [
@@ -256,6 +348,13 @@
             "States.Timeout"
           ],
           "ResultPath": "$.confirm_silent",
+          "Next": "AlertFamily"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.unreachable",
           "Next": "AlertFamily"
         }
       ],
@@ -284,10 +383,17 @@
       "Retry": [
         {
           "ErrorEquals": [
-            "Lambda.ServiceException",
-            "Lambda.TooManyRequestsException"
+            "States.Timeout"
           ],
-          "MaxAttempts": 2
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
       "Catch": [
@@ -297,6 +403,13 @@
           ],
           "ResultPath": "$.walk_silent",
           "Next": "AskAreYouOk"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.unreachable",
+          "Next": "AlertFamily"
         }
       ],
       "Next": "Done"
@@ -319,10 +432,17 @@
       "Retry": [
         {
           "ErrorEquals": [
-            "Lambda.ServiceException",
-            "Lambda.TooManyRequestsException"
+            "States.Timeout"
           ],
-          "MaxAttempts": 2
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
         }
       ],
       "Catch": [
@@ -331,6 +451,13 @@
             "States.Timeout"
           ],
           "ResultPath": "$.ok_silent",
+          "Next": "AlertFamily"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.unreachable",
           "Next": "AlertFamily"
         }
       ],

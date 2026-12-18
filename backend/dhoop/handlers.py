@@ -71,6 +71,13 @@ def flow_task(event, _ctx):
     return flow.handle(event, _deps(need_telegram=channel != "web"))
 
 
+# -- EventBridge rule: a follow-up run died --------------------------------------
+
+def rescue(event, _ctx):
+    det = event.get("detail") or {}
+    return flow.rescue(json.loads(det.get("input") or "{}"), event["id"], det.get("status", "?"), _deps())
+
+
 # -- EventBridge Scheduler: 15 minutes before his walk --------------------------
 
 def nudge(event, _ctx):
@@ -85,13 +92,15 @@ def nudge(event, _ctx):
     now_t = next((h.temp_c for h in forecast or [] if h.hour == pipeline.now_ist().hour), None)
     temp = f" बाहर अभी {round(now_t)} डिग्री है।" if now_t is not None else ""
     text = f"🙏 सुप्रभात!{temp} वॉक से पहले BP नाप लीजिए, और मशीन की स्क्रीन की फ़ोटो यहाँ भेजिए।"
+    if not prof.get("family"):
+        text += " और /family से किसी अपने को जोड़िए, ताकि ज़रूरत पर मैं उन्हें बता सकूँ।"
     deps.tg.send(prof["chat_id"], text)
     try:
         audio, _ = voice.speak(text[2:], deps.clients["polly"])
         deps.tg.send_voice(prof["chat_id"], audio)
     except Exception:
         pass
-    deps.store.bump({"nudges_sent": 1})
+    bot._bump(deps, prof, {"nudges_sent": 1})
     pipeline.log("nudge", temp_now_c=now_t)
     return {"ok": True}
 
@@ -123,6 +132,8 @@ def _static(path: str) -> dict:
     rel = path.lstrip("/") or "index.html"
     f = (WEB_DIR / rel).resolve()
     if WEB_DIR not in f.parents or not f.is_file():
+        if "." in rel.rsplit("/", 1)[-1]:      # a missing file is a 404, not the home page
+            return {"statusCode": 404, "headers": {"content-type": "text/plain; charset=utf-8"}, "body": "Not found"}
         f = WEB_DIR / "index.html"
     ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
     binary = not (ctype.startswith("text/") or ctype in ("application/javascript", "application/json", "image/svg+xml"))
@@ -198,6 +209,8 @@ def _check_from_body(body: dict, ip: str, deps: bot.Deps, is_recheck: bool = Fal
     lat, lon, _ = CITIES.get(body.get("city", "patna"), CITIES["patna"])
     now = pipeline.now_ist()
     sim_hour = body.get("sim_hour")
+    if sim_hour is not None and not (isinstance(sim_hour, int) and 0 <= sim_hour <= 23):
+        return {"error": "sim_hour must be a whole hour from 0 to 23.", "status": 400}
     if sim_hour is not None:      # the judge picks "6 AM" so the demo works at any hour
         now = now.replace(hour=int(sim_hour), minute=0, second=0, microsecond=0)
     res = pipeline.run_check(image=image, typed=typed, lat=lat, lon=lon, now=now,
