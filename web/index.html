@@ -182,7 +182,7 @@
     <p class="judges-lede" lang="en">AI reads the numbers. Fixed rules, reviewed by a medical student, decide. A person closes the loop. Run a check above and each step lights up with its real values.</p>
     <ol class="flow" id="flow">
       <li data-svc="Amazon Bedrock"><b>Amazon Bedrock</b><span>reads the BP screen</span><em id="f-bedrock">waiting for a photo</em></li>
-      <li data-svc="Amazon Rekognition"><b>Amazon Rekognition</b><span>backup reader: acts only if it finds all three numbers</span><em id="f-rekognition">used only when Bedrock is unsure</em></li>
+      <li data-svc="Amazon Rekognition"><b>Amazon Rekognition</b><span>last backup: acts only if it finds all three numbers</span><em id="f-rekognition">used only when Bedrock is down</em></li>
       <li data-svc="Open-Meteo (not AWS)"><b>Open-Meteo</b><span>hourly temperature (not AWS)</span><em id="f-meteo">–</em></li>
       <li data-svc="AWS Lambda"><b>AWS Lambda</b><span>decides with fixed rules, not AI</span><em id="f-lambda">–</em></li>
       <li data-svc="Amazon Polly"><b>Amazon Polly</b><span>speaks the answer in Hindi</span><em id="f-polly">–</em></li>

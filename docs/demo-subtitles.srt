@@ -1,204 +1,200 @@
 1
-00:00:00,300 --> 00:00:02,267
+00:00:00,300 --> 00:00:02,442
 Six in the morning in Patna.
 
 2
-00:00:02,267 --> 00:00:06,120
-10.0 °C outside, and it's time for the morning walk.
+00:00:02,442 --> 00:00:06,620
+10.3 °C outside, and it's time for the morning walk.
 
 3
-00:00:06,040 --> 00:00:11,900
+00:00:06,540 --> 00:00:12,400
 Papa's blood pressure monitor reads 147/106. Should he go?
 
 4
-00:00:12,400 --> 00:00:13,033
+00:00:12,900 --> 00:00:13,533
 Meet Dhoop:
 
 5
-00:00:13,033 --> 00:00:15,506
+00:00:13,533 --> 00:00:16,006
 a Hindi-first morning companion for elders,
 
 6
-00:00:15,506 --> 00:00:17,950
+00:00:16,006 --> 00:00:18,450
 and the families who look out for them.
 
 7
-00:00:18,450 --> 00:00:20,236
+00:00:18,950 --> 00:00:20,736
 Papa does just one thing.
 
 8
-00:00:20,236 --> 00:00:24,580
+00:00:20,736 --> 00:00:25,080
 He takes a photo of the machine, and sends it on Telegram.
 
 9
-00:00:25,050 --> 00:00:30,971
+00:00:25,550 --> 00:00:31,471
 Amazon Bedrock reads the numbers, and the answer comes back in Hindi. Wait for the sun:
 
 10
-00:00:30,971 --> 00:00:32,260
+00:00:31,471 --> 00:00:32,760
 walk after 8:00.
 
 11
-00:00:32,650 --> 00:00:38,850
+00:00:33,150 --> 00:00:39,350
 आपका BP ऊपर का 147, नीचे का 106 है। यह ज़्यादा है। धूप आने दीजिए।
 Your BP is 147 over 106. That's high. Let the sun come up.
 
 12
-00:00:39,350 --> 00:00:42,930
+00:00:39,850 --> 00:00:43,552
 The same check works on our website, with no login.
 
 13
-00:00:42,850 --> 00:00:45,682
-The numbers land in three boxes he can correct,
+00:00:43,552 --> 00:00:45,640
+He can correct any number.
 
 14
-00:00:45,682 --> 00:00:47,870
-and the answer gets its postmark.
-
-15
-00:00:48,450 --> 00:00:50,676
+00:00:48,150 --> 00:00:50,583
 The morning strip shows why:
 
+15
+00:00:50,583 --> 00:00:53,650
+10.3 °C at 6:00, 12.7 after 8:00.
+
 16
-00:00:50,676 --> 00:00:53,500
-10.0 °C at 6:00, 12.7 after 8:00.
+00:00:53,570 --> 00:00:55,702
+Warmer is not a medical all-clear:
 
 17
-00:00:53,420 --> 00:00:56,640
-Warmer is not a medical all-clear, so it still says:
-
-18
-00:00:56,640 --> 00:00:59,050
+00:00:55,702 --> 00:00:57,950
 go only if you feel completely fine.
 
-19
-00:00:59,350 --> 00:01:03,390
+18
+00:00:58,250 --> 00:01:02,290
 When the numbers are dangerous, Papa isn't left alone with them.
 
+19
+00:01:02,210 --> 00:01:10,280
+186/104: no walk. Step Functions starts a real run, waits, and asks him to measure again.
+
 20
-00:01:03,310 --> 00:01:09,890
-186/104: no walk. Step Functions starts a real run, and waits.
+00:01:10,200 --> 00:01:17,020
+Still 184. So his son is alerted, up to four times, until someone taps: I called.
 
 21
-00:01:09,810 --> 00:01:13,830
-In real life he rests 15 minutes; here, 20 seconds.
+00:01:16,940 --> 00:01:21,720
+If nobody does, Papa is told to call someone himself, or 112.
 
 22
-00:01:13,830 --> 00:01:16,710
-Then it asks him to measure again.
+00:01:26,250 --> 00:01:28,408
+On Friday morning it failed for real:
 
 23
-00:01:16,630 --> 00:01:23,489
-Still 184. So his son is alerted, again and again, up to four times, until someone taps:
+00:01:28,408 --> 00:01:31,990
+Telegram timed out, and a missed check-in died in silence.
 
 24
-00:01:23,489 --> 00:01:24,390
-I called.
+00:01:31,910 --> 00:01:35,010
+So we rebuilt it, then broke it on purpose.
 
 25
-00:01:24,310 --> 00:01:27,559
-That tap only means someone says they called.
+00:01:34,930 --> 00:01:38,277
+A crash: family alert sent in 6 seconds.
 
 26
-00:01:27,559 --> 00:01:32,350
-If nobody answers, Papa is told to call someone himself, or 112.
+00:01:38,277 --> 00:01:41,490
+An elder it can't reach: 47 seconds.
 
 27
-00:01:32,650 --> 00:01:37,050
-The photo goes to Amazon Bedrock, with Rekognition as a backup.
+00:01:41,990 --> 00:01:46,580
+On Amazon Bedrock we tested five vision models, and kept the best.
 
 28
-00:01:36,970 --> 00:01:40,413
-Lambda checks fixed rules against the Open-Meteo forecast,
+00:01:46,500 --> 00:01:49,920
+Rules in Lambda decide, and Polly speaks Hindi.
 
 29
-00:01:40,413 --> 00:01:42,810
-and Polly speaks the answer in Hindi.
+00:01:49,840 --> 00:01:52,456
+Step Functions waits for people.
 
 30
-00:01:42,730 --> 00:01:46,823
-Step Functions runs the follow-ups, EventBridge the morning reminder,
+00:01:52,456 --> 00:01:56,707
+EventBridge reminds, and restarts any run that dies.
 
 31
-00:01:46,823 --> 00:01:48,980
-and DynamoDB keeps every reading.
+00:01:56,707 --> 00:01:58,460
+DynamoDB remembers.
 
 32
-00:01:48,900 --> 00:01:51,283
+00:01:58,380 --> 00:02:00,763
 AI reads. Rules decide.
 
 33
-00:01:51,283 --> 00:01:53,970
+00:02:00,763 --> 00:02:03,450
 People stay in the loop.
 
 34
-00:01:54,570 --> 00:01:58,920
-A fourth-year medical student reviewed our thresholds on a recorded call.
+00:02:04,050 --> 00:02:07,812
+A fourth-year medical student reviewed our rules on a recorded call,
 
 35
-00:01:58,840 --> 00:02:00,833
-Dizziness alone now means:
+00:02:07,812 --> 00:02:09,340
+and five things changed.
 
 36
-00:02:00,833 --> 00:02:03,057
-sit down and tell the family.
+00:02:09,260 --> 00:02:11,077
+Dizziness alone now means:
 
 37
-00:02:03,057 --> 00:02:05,020
-A cold sweat means 112.
+00:02:11,077 --> 00:02:13,175
+sit down, and tell the family.
 
 38
-00:02:04,940 --> 00:02:07,681
-A resting pulse over 100 means wait.
+00:02:13,175 --> 00:02:16,660
+And when Papa replies, the silence alerts stop.
 
 39
-00:02:07,681 --> 00:02:10,850
-And when Papa replies, the alerts stop.
+00:02:17,160 --> 00:02:19,384
+Here is that test in Step Functions:
 
 40
-00:02:11,450 --> 00:02:12,947
-And it really runs.
+00:02:19,384 --> 00:02:21,870
+four failures, then the family alert.
 
 41
-00:02:12,947 --> 00:02:18,270
-Here is a Step Functions run, state by state, in the AWS console.
+00:02:22,260 --> 00:02:24,331
+In CloudWatch, Papa's photo:
 
 42
-00:02:18,190 --> 00:02:22,280
-Every decision is logged in CloudWatch, with the rule that made it.
+00:02:24,331 --> 00:02:27,120
+read by Bedrock, decided by a rule.
 
 43
-00:02:22,200 --> 00:02:26,700
-And every reading is stored in DynamoDB, with the model that read it.
+00:02:27,660 --> 00:02:31,700
+And in DynamoDB, his reading, with the model that read it.
 
 44
-00:02:27,650 --> 00:02:33,920
-So far: two real BP photos, both read exactly, and 131 automated tests.
+00:02:33,460 --> 00:02:37,070
+So far: two real photos, both read exactly.
 
 45
-00:02:33,840 --> 00:02:37,752
-On this morning's forecast, the walk is 2.7 °C warmer:
+00:02:36,990 --> 00:02:44,530
+On 192 drawn screens, 191 exact and none wrong. Plain OCR: 53.
 
 46
-00:02:37,752 --> 00:02:40,070
-a forecast, not a health result.
+00:02:44,450 --> 00:02:47,179
+Friday's walk would be 2.4 °C warmer:
 
 47
-00:02:40,070 --> 00:02:42,660
-Real family mornings start today.
+00:02:47,179 --> 00:02:49,740
+a forecast, not a health result.
 
 48
-00:02:43,360 --> 00:02:46,531
-Dhoop brings a little sunlight into an everyday morning,
+00:02:50,440 --> 00:02:55,010
+A little sunlight in an everyday morning, and a family that stays close.
 
 49
-00:02:46,531 --> 00:02:48,260
-and keeps the family close.
-
-50
-00:02:48,180 --> 00:02:50,298
+00:02:54,930 --> 00:02:57,048
 Let the sun come up first.
 
-51
-00:02:50,298 --> 00:02:52,290
+50
+00:02:57,048 --> 00:02:59,040
 From team DweepLakhsa.

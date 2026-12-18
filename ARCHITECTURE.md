@@ -9,7 +9,7 @@ flowchart LR
   APIGW --> WH[Lambda: webhook]
   WH -->|photo, 7-day expiry| S3[(S3)]
   WH -->|reads the screen| BR[Bedrock<br/>Qwen3-VL, read twice]
-  BR -.->|unavailable / unsure| RK[Rekognition DetectText]
+  BR -.->|only if down| RK[Rekognition DetectText]
   WH -->|Hindi voice note| TR[Transcribe hi-IN]
   WH -->|hourly temperature| OM[Open-Meteo]
   WH -->|rules R1–R6| DEC{{decide.py<br/>pure code}}
@@ -39,7 +39,7 @@ flowchart LR
 | Service | Its job | Where |
 |---|---|---|
 | **Amazon Bedrock** (Converse, vision) | *reads* the BP machine's screen into schema-checked JSON with a confidence | `backend/dhoop/reader.py` |
-| **Amazon Rekognition** DetectText | *reads* as a fallback when Bedrock is unavailable or unsure | `reader.py` |
+| **Amazon Rekognition** DetectText | *reads* as the last backup, only when Bedrock is down | `reader.py` |
 | **Amazon Transcribe** (hi-IN) | *hears* a Hindi voice note ("seene mein dard hai"); code spots warning symptoms and he confirms with a button | `symptoms.py`, `bot.py` → `_hear` |
 | **AWS Lambda** (arm64, Python 3.12) | *decides*, with plain rules, never AI | `decide.py`, `handlers.py` |
 | **Amazon Polly** (Kajal, neural, hi-IN) | *speaks* the decision in Hindi | `voice.py` |

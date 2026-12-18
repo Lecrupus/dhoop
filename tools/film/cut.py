@@ -94,73 +94,71 @@ EDIT = [
             "Your BP is 147 over 106. That's high. Let the sun come up.")]),
 
   dict(id="website", beat="The same check on the website", kind="site", src="W1-site-photo.mp4",
-       parts=[(3.2, 7.6), (10.6, 14.6), (25.4, 35.2)],
+       parts=[(3.2, 7.6), (10.6, 13.3), (25.4, 35.4)],
        criterion="Design & Usability: answer first, numbers he can fix, an honest forecast",
        screen="Live site: photo upload → readings fill (147/106/92) → answer with postmark → morning strip (usual 6:00 vs walk after 8:00)",
-       chips=[(4.4, 6.4, "Cut: 3 s of reading"), (8.4, 10.6, "Cut: 11 s (voice playing, scrolling)")],
-       say=[(0.3, "The same check works on our website, with no login."),
-            (0, "The numbers land in three boxes he can correct, and the answer gets its postmark."),
-            (8.9, f"The morning strip shows why: {spoken(USUAL)} degrees at six, {spoken(WALK_T)} after {spoken(WALK_H)}."),
-            (0, "Warmer is not a medical all-clear, so it still says: go only if you feel completely fine.")]),
+       chips=[(4.4, 6.4, "Cut: 3 s of reading"), (7.1, 9.3, "Cut: 12 s (voice playing, scrolling)")],
+       say=[(0.3, "The same check works on our website, with no login. He can correct any number."),
+            (7.3, f"The morning strip shows why: {spoken(USUAL)} degrees at six, {spoken(WALK_T)} after {spoken(WALK_H)}."),
+            (0, "Warmer is not a medical all-clear: go only if you feel completely fine.")]),
 
   dict(id="family", beat="Family alerts: a real Step Functions run", kind="site", src="W2-site-escalate.mp4",
-       parts=[(3.0, 15.6), (28.6, 47.6)],
+       parts=[(3.0, 14.4), (29.2, 44.4)],
        criterion="Built on AWS + Idea & Impact: the loop closes on a person, honestly worded",
        screen="Live site: 186/104 → red → timeline (Step Functions) → re-check 184/102 → son's phone mock-up → 'मैंने कॉल कर लिया' → run finished",
-       chips=[(12.6, 15.8, "Cut: 13 s of the demo rest (demo 20 s, real 15 min)")],
+       chips=[(11.4, 14.6, "Cut: 15 s of the demo rest (demo 20 s, real 15 min)")],
        say=[(0.3, "When the numbers are dangerous, Papa isn't left alone with them."),
-            (0, "One eighty-six over one-oh-four: no walk. Step Functions starts a real run, and waits."),
-            (0, "In real life he rests fifteen minutes; here, twenty seconds. Then it asks him to measure again."),
-            (0, "Still one eighty-four. So his son is alerted, again and again, up to four times, until someone taps: I called."),
-            (0, "That tap only means someone says they called. If nobody answers, Papa is told to call someone himself, or one-one-two.")]),
+            (0, "One eighty-six over one-oh-four: no walk. Step Functions starts a real run, waits, and asks him to measure again."),
+            (0, "Still one eighty-four. So his son is alerted, up to four times, until someone taps: I called."),
+            (0, "If nobody does, Papa is told to call someone himself, or one-one-two.")]),
 
   dict(id="broke", beat="It failed for real, so we broke it on purpose", kind="scene", fit=0.4,
        criterion="Execution: a real failure found, fixed and proven on live AWS",
        screen="Three runs: real failure 18 Dec 6:45 AM (silence) → test crash (alert in 6 s) → unreachable elder (alert in 47 s)",
-       cues=dict(b1="L0+0.6", b2="L2", b3="L2+4.2"),
-       say=[(0.3, "On Friday morning it failed for real. Telegram timed out, and a missed check-in died in silence."),
-            (0, "So we rebuilt it, then broke it on purpose, on live AWS."),
-            (0, "A crashed run: family alert sent in six seconds. An elder Telegram couldn't reach: forty-seven. Silence is the alarm.")]),
+       cues=dict(b1="L0+0.6", b2="L2", b3="L2+2.8"),
+       say=[(0.3, "On Friday morning it failed for real: Telegram timed out, and a missed check-in died in silence."),
+            (0, "So we rebuilt it, then broke it on purpose."),
+            (0, "A crash: family alert sent in six seconds. An elder it can't reach: forty-seven.")]),
 
   dict(id="arch", beat="How AWS fits", kind="scene", fit=0.5,
        criterion="Built on AWS: each service is a verb in the story",
        screen="Animated data flow: photo → Bedrock (Rekognition backup) → Lambda rules + Open-Meteo → Polly; branch: Step Functions, EventBridge, DynamoDB",
-       cues=dict(a0="L0", a1="L0+1", a2="L0+2.4", a3="L1", a4="L1+1.6", a5="L1+3.2", a6="L2", a7="L2+1.7", a8="L2+4.4", motto="L3"),
+       cues=dict(a0="L0", a1="L0+0.8", a2="L0+2.4", a3="L1", a4="L1+0.8", a5="L1+1.8", a6="L2", a7="L2+1.9", a8="L2+5", motto="L3"),
        say=[(0.3, "On Amazon Bedrock we tested five vision models, and kept the best."),
-            (0, "Lambda checks fixed rules against the hourly forecast, and Polly speaks the answer in Hindi."),
-            (0, "Step Functions runs the follow-ups. EventBridge sends reminders, and restarts any run that dies. DynamoDB keeps every reading."),
+            (0, "Rules in Lambda decide, and Polly speaks Hindi."),
+            (0, "Step Functions waits for people. EventBridge reminds, and restarts any run that dies. DynamoDB remembers."),
             (0, "AI reads. Rules decide. People stay in the loop.")]),
 
   dict(id="medical", beat="Medical feedback → changes", kind="scene", fit=0.5,
        criterion="Idea & Impact: real expert evidence and what changed because of it",
        screen="Five feedback cards: quote → risk → change (dizziness, pulse, 3-minute window, alert fatigue, OCR)",
        cues=dict(m1="L0+1", m2="L0+2.2", m3="L1", m4="L1+1.6", m5="L1+3", noteAt="L1+3.4"),
-       say=[(0.3, "A fourth-year medical student reviewed our rules on a recorded call, and five things changed."),
+       say=[(0.3, "A fourth-year medical student reviewed our rules, and five things changed."),
             (0, "Dizziness alone now means: sit down, and tell the family. And when Papa replies, the silence alerts stop.")]),
 
   dict(id="proof", beat="It really runs: AWS consoles", kind="console",
-       parts=[("sfn-events.png", 5.2, (0.0, 0.30, 1.0, 1.0)), ("cw-decisions.png", 5.4, (0.0, 0.06, 1.0, 0.62)), ("ddb-item.png", 5.6, (0.0, 0.0, 0.78, 1.0))],
+       parts=[("sfn-events.png", 5.0, (0.04, 0.36, 0.68, 1.0)), ("cw-decisions.png", 5.2, (0.26, 0.20, 0.82, 0.76)), ("ddb-item.png", 4.8, (0.0, 0.18, 0.76, 0.94))],
        criterion="Built on AWS: real consoles, account details cropped",
        screen="AWS console stills: Step Functions events (four TaskFailed, then AlertFamily) → CloudWatch decision log (bedrock · qwen.qwen3-vl-235b-a22b · 147/106) → DynamoDB item of the same reading",
-       chips=[(0, 10.6, "Real AWS console · stills, slow zoom · account details cropped"), (10.6, 16.2, "Real AWS console · saved Fri 00:02, when Nova Lite was still the reader")],
+       chips=[(0, 10.2, "Real AWS console · stills, slow zoom · account details cropped"), (10.2, 15.0, "Real AWS console · saved Fri 00:02, when Nova Lite was still the reader")],
        say=[(0.2, "Here is that test in Step Functions: four failures, then the family alert."),
-            (5.3, "In CloudWatch, Papa's photo: read by Bedrock, decided by a rule."),
-            (10.7, "And in DynamoDB, his reading, with the model that read it.")]),
+            (5.1, "In CloudWatch, Papa's photo: read by Bedrock, decided by a rule."),
+            (10.3, "And in DynamoDB, his reading, with the model that read it.")]),
 
-  dict(id="tally", beat="What is real so far", kind="scene", fit=0.6,
+  dict(id="tally", beat="What is real so far", kind="scene", fit=0.3,
        criterion="Idea & Impact: honest numbers, the number that changed",
        screen=f"Count-ups: 2/2 real photos read exactly · {UNIT_TESTS} tests · +{GAIN} °C warmer walk (that day's forecast) · {SYN_OK}/{SYN_N} hard drawn screens vs {OCR_OK} for plain OCR",
        data=lambda: dict(photos_exact=2, photos_total=2, tests=UNIT_TESTS, gain=GAIN, usual=USUAL, walk=WALK_T, walkH=WALK_H, syn_ok=SYN_OK, syn_n=SYN_N, ocr_ok=OCR_OK),
-       cues=dict(t1="L0", t4="L1", t2="L1+4.2", t3="L2", honestAt="L2+2"),
-       say=[(0.3, "So far: two real BP photos, both read exactly."),
-            (0, f"On {SYN_N} drawn test screens, Dhoop read {SYN_OK}, and got none wrong. Plain OCR read {OCR_OK}."),
-            (0, f"And Friday's walk would be {spoken(GAIN)} degrees warmer: a forecast, not a health result.")]),
+       cues=dict(t1="L0", t4="L1", t2="L1+3.5", t3="L2", honestAt="L2+1"),
+       say=[(0.3, "So far: two real photos, both read exactly."),
+            (0, f"On {SYN_N} drawn screens, {SYN_OK} exact and none wrong. Plain OCR: {OCR_OK}."),
+            (0, f"Friday's walk would be {spoken(GAIN)} degrees warmer: a forecast, not a health result.")]),
 
-  dict(id="close", beat="Close", kind="scene", fit=2.2, fade_out=1.0,
+  dict(id="close", beat="Close", kind="scene", fit=1.7, fade_out=0.8,
        criterion="Demo Video: memorable close, links",
        screen="'धूप आने दीजिए। Let the sun come up first.' · live URL · @DhoopSubahBot · QR code · Team DweepLakhsa",
        data=lambda: dict(url=URL.replace("https://", ""), qr=qr64(URL)),
-       say=[(0.3, "Dhoop brings a little sunlight into an everyday morning, and keeps the family close."),
+       say=[(0.3, "A little sunlight in an everyday morning, and a family that stays close."),
             (0, "Let the sun come up first. From team Dweep Lakhsa.")]),
 ]
 
@@ -232,9 +230,9 @@ SITE_W, SITE_H, SITE_Y = 1652, 929, 8            # site / console picture: 86 % 
 PHONE_H, PHONE_X, PHONE_Y = 1020, 90, 30
 
 def cap_png(text, small, where):
-    box = {"band": "left:50%;transform:translateX(-50%);bottom:18px;max-width:1500px",
+    box = {"band": "left:50%;transform:translateX(-50%);bottom:18px;width:max-content;max-width:1640px",
            "right": "left:1100px;right:60px;bottom:44px;transform:none",
-           "scene": "left:50%;transform:translateX(-50%);bottom:34px;max-width:1500px"}[where]
+           "scene": "left:50%;transform:translateX(-50%);bottom:34px;width:max-content;max-width:1640px"}[where]
     sub = f'<small lang="en">{esc(small)}</small>' if small else ""
     return f'<div class=cap style="{box}">{text}{sub}</div>'
 
@@ -295,9 +293,8 @@ def main():
     spec = WORK / "cards.json"; spec.write_text(json.dumps(cards, ensure_ascii=False), encoding="utf-8")
     run("node", ROOT / "tools/film/cards.js", spec)
 
-    segs = []
-    for s in EDIT:
-        out = WORK / f"seg-{s['id']}.mp4"; segs.append(out)
+    def render(s):
+        out = WORK / f"seg-{s['id']}.mp4"
         ins, fc = [], []
         if s["kind"] == "scene":
             sp = WORK / f"scene-{s['id']}.json"
@@ -355,6 +352,11 @@ def main():
             "-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
             "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out)
         print(f"  segment {s['id']:9s} {s['dur']:5.1f} s")
+        return out
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as ex:
+        segs = list(ex.map(render, EDIT))
 
     lst = WORK / "segs.txt"; lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in segs))
     silent = WORK / "video-silent.mp4"
