@@ -2,10 +2,11 @@
 
     python eval/run_eval.py                  # real photos      -> results.csv, summary.md
     python eval/run_eval.py --set synthetic  # drawn screens    -> synthetic_results.csv, synthetic_summary.md
-    python eval/run_eval.py --set holdout    # fresh drawn screens, never used to change the reader
+    python eval/run_eval.py --set holdout    # used to choose the model
+    python eval/run_eval.py --set final      # drawn after every change; the published result
 
 Readers: each Bedrock model alone, Rekognition alone (the "no generative AI" baseline), and
-"dhoop": the exact chain the product runs (Nova Lite -> Nova Pro -> Rekognition -> ask again).
+"dhoop": the exact chain the product runs (Qwen3-VL; Nova Lite, then Rekognition, only if it is down).
 """
 from __future__ import annotations
 
@@ -29,8 +30,8 @@ FIELDS = ("systolic", "diastolic", "pulse")
 
 
 class Paced:
-    """Stay under this account's fixed limits: 10 requests a minute for Nova Lite, 13 for Nova Pro."""
-    GAP = {"amazon.nova-lite-v1:0": 6.8, "amazon.nova-pro-v1:0": 5.2}
+    """Stay under this account's fixed limits per minute: Qwen3-VL 100, Nova Lite 10, Nova Pro 13."""
+    GAP = {"qwen.qwen3-vl-235b-a22b": 0.8, "amazon.nova-lite-v1:0": 6.8, "amazon.nova-pro-v1:0": 5.2}
 
     def __init__(self, client):
         self.client, self.next, self.lock = client, {}, threading.Lock()
@@ -46,8 +47,8 @@ class Paced:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--models", default="amazon.nova-lite-v1:0,amazon.nova-pro-v1:0")
-    ap.add_argument("--set", choices=("synthetic", "holdout"))
+    ap.add_argument("--models", default="qwen.qwen3-vl-235b-a22b,amazon.nova-lite-v1:0,amazon.nova-pro-v1:0")
+    ap.add_argument("--set", choices=("synthetic", "holdout", "final"))
     args = ap.parse_args()
     kind, folder, prefix = ("synthetic screens (drawn by eval/make_synthetic.py, not photos)", args.set, args.set + "_") \
         if args.set else ("real photos", "photos", "")
@@ -59,7 +60,7 @@ def main():
     if not labels:
         sys.exit("eval/labels.csv has no rows yet.")
     rows = []
-    variants = [(m, [m], bedrock, None) for m in args.models.split(",")] + [("rekognition", [], None, rek), ("dhoop (full chain)", args.models.split(","), bedrock, rek)]
+    variants = [(m, [m], bedrock, None) for m in args.models.split(",")] + [("rekognition", [], None, rek), ("dhoop (full chain)", ["qwen.qwen3-vl-235b-a22b", "amazon.nova-lite-v1:0"], bedrock, rek)]
 
     def one(job):
             lab, (name, models, br, rk) = job
@@ -75,8 +76,8 @@ def main():
                          **{f"true_{f}": truth[f] for f in FIELDS}, **{f"read_{f}": got[f] for f in FIELDS},
                          "exact": r.ok and all(got[f] == truth[f] for f in FIELDS if truth[f] is not None)}
 
-    with ThreadPoolExecutor(6) as ex:
-        rows = list(ex.map(one, [(lab, v) for lab in labels for v in variants]))
+    with ThreadPoolExecutor(10) as ex:
+        rows = list(ex.map(one, [(lab, v) for v in variants for lab in labels]))
     with open(HERE / f"{prefix}results.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader(); w.writerows(rows)

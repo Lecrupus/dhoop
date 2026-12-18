@@ -1,7 +1,8 @@
 """Draw labelled SYNTHETIC BP screens to stress the readers. Not real photos, and never counted as such.
 
     python eval/make_synthetic.py            # -> eval/synthetic/ + synthetic_labels.csv  (used to find faults)
-    python eval/make_synthetic.py holdout    # -> eval/holdout/   + holdout_labels.csv    (drawn after the fixes)
+    python eval/make_synthetic.py holdout    # used to choose the model
+    python eval/make_synthetic.py final      # drawn after every change; the published result
 
 Eight conditions x eight readings = 64 images: seven-segment digits, with the clutter real machines
 show (date, time, memory number) and the faults real photos have (tilt, blur, glare, dim light, distance).
@@ -16,7 +17,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 SET = sys.argv[1] if len(sys.argv) > 1 else "synthetic"
-SEED = {"synthetic": 1812, "holdout": 2012}[SET]
+SEED = {"synthetic": 1812, "holdout": 2012, "final": 2112}[SET]
 OUT = HERE / SET
 SEG = {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg"}
 CONDITIONS = ("clean", "tilt", "blur", "glare", "dim", "far", "noisy", "tilt+glare+dim")

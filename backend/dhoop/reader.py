@@ -1,8 +1,9 @@
 """Read a photo of a home BP machine's screen.
 
-Primary: Amazon Bedrock (Converse API, vision) returns schema-checked JSON.
-Retry once on a bad answer, then try the fallback model.
-Fallback: Amazon Rekognition DetectText, parsed by position on the screen.
+Primary: Qwen3-VL on Amazon Bedrock (Converse API, vision) returns schema-checked JSON. It was
+chosen by benchmark (eval/): Nova Lite, Nova Pro and Rekognition all confuse LCD digits such as 7 and 1.
+If the primary says it can't read the screen, we ask for a new photo: a weaker reader must not guess.
+Nova Lite, then Rekognition DetectText, are used only when the primary is down or returns nonsense.
 Every result says which path produced it, its confidence, latency and model ID.
 If nothing is confident, the caller asks for a new photo. Nothing is guessed.
 """
@@ -162,10 +163,10 @@ def parse_rekognition(detections: list) -> dict:
 
 def read_bp(image: bytes, bedrock=None, rekognition=None,
             models: Optional[list] = None) -> ReadResult:
-    """Read the screen. Tries each Bedrock model (one retry each), then Rekognition."""
+    """Read the screen. Moves to the next reader only if this one fails to answer."""
     models = models if models is not None else [
-        m for m in (os.environ.get("DHOOP_MODEL_PRIMARY", "amazon.nova-lite-v1:0"),
-                    os.environ.get("DHOOP_MODEL_FALLBACK", "amazon.nova-pro-v1:0"))
+        m for m in (os.environ.get("DHOOP_MODEL_PRIMARY", "qwen.qwen3-vl-235b-a22b"),
+                    os.environ.get("DHOOP_MODEL_FALLBACK", "amazon.nova-lite-v1:0"))
         if m]
     attempts: list = []
     t_start = time.time()
@@ -191,13 +192,10 @@ def read_bp(image: bytes, bedrock=None, rekognition=None,
                                       float(data["confidence"]), "bedrock", model_id,
                                       int((time.time() - t_start) * 1000), None, attempts,
                                       irregular_beat=data.get("irregular_heartbeat_icon"))
-                last_problem = problem
-                # A confident "not a BP screen" or "blurry" answer is final: ask for a new photo.
-                if problem in ("not_a_bp_screen", "blurry", "glare", "cut_off", "no_reading_shown"):
-                    return ReadResult(False, path="bedrock", model_id=model_id, problem=problem,
-                                      confidence=float(data.get("confidence") or 0),
-                                      latency_ms=int((time.time() - t_start) * 1000), attempts=attempts)
-                break
+                # "I can't read this" is an answer, not a failure: ask for a new photo.
+                return ReadResult(False, path="bedrock", model_id=model_id, problem=problem,
+                                  confidence=float(data.get("confidence") or 0),
+                                  latency_ms=int((time.time() - t_start) * 1000), attempts=attempts)
 
     if rekognition is not None:
         t0 = time.time()

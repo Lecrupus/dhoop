@@ -15,12 +15,12 @@ Parameters:
     Type: String
     Default: dev
     Description: Git short SHA shown in the page footer.
-  ModelPrimary:
+  ReaderModel:
+    Type: String
+    Default: qwen.qwen3-vl-235b-a22b      # chosen by benchmark, see eval/
+  BackupReaderModel:
     Type: String
     Default: amazon.nova-lite-v1:0
-  ModelFallback:
-    Type: String
-    Default: amazon.nova-pro-v1:0
   TokenParam:
     Type: String
     Default: /dhoop/telegram/token
@@ -41,8 +41,8 @@ Globals:
         TOKEN_PARAM: !Ref TokenParam
         SECRET_PARAM: !Ref SecretParam
         BOT_USERNAME: !Ref BotUsername
-        DHOOP_MODEL_PRIMARY: !Ref ModelPrimary
-        DHOOP_MODEL_FALLBACK: !Ref ModelFallback
+        DHOOP_MODEL_PRIMARY: !Ref ReaderModel
+        DHOOP_MODEL_FALLBACK: !Ref BackupReaderModel
         VERSION: !Ref Version
         SCHEDULE_GROUP: !Ref ScheduleGroup
 
@@ -116,8 +116,8 @@ Resources:
               Effect: Allow
               Action: [bedrock:InvokeModel]
               Resource:
-                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelPrimary}
-                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelFallback}
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ReaderModel}
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${BackupReaderModel}
             - {Sid: ReadBpScreenFallback, Effect: Allow, Action: [rekognition:DetectText], Resource: "*"}
             - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
             - Sid: StartFollowUp
@@ -244,8 +244,8 @@ Resources:
               Effect: Allow
               Action: [bedrock:InvokeModel]
               Resource:
-                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelPrimary}
-                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ModelFallback}
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${ReaderModel}
+                - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${BackupReaderModel}
             - {Sid: ReadBpScreenFallback, Effect: Allow, Action: [rekognition:DetectText], Resource: "*"}
             - {Sid: SpeakHindi, Effect: Allow, Action: [polly:SynthesizeSpeech], Resource: "*"}
             - Sid: DemoFollowUp

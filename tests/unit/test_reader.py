@@ -153,3 +153,32 @@ def test_a_reading_without_a_believable_pulse_is_not_trusted(pulse):
     ok, problem = judge({"is_bp_monitor": True, "systolic": 105, "diastolic": 80, "pulse": pulse,
                                 "confidence": 0.95, "problem": None})
     assert not ok and problem == "unreadable"
+
+
+class _Models:
+    """Bedrock stand-in: each model either answers with JSON or raises."""
+    def __init__(self, **by_model):
+        self.by_model, self.asked = by_model, []
+
+    def converse(self, modelId, **kw):
+        self.asked.append(modelId)
+        a = self.by_model[modelId]
+        if isinstance(a, Exception):
+            raise a
+        return {"output": {"message": {"content": [{"text": json.dumps(a)}]}}, "usage": {}}
+
+
+GOOD = {"is_bp_monitor": True, "systolic": 117, "diastolic": 62, "pulse": 64, "confidence": 0.95, "problem": None}
+
+
+def test_a_weaker_reader_never_guesses_when_the_main_one_cannot_read_it():
+    unsure = {**GOOD, "systolic": None, "confidence": 0.3}
+    br = _Models(main=unsure, backup=GOOD)
+    r = read_bp(b"x", bedrock=br, models=["main", "backup"])
+    assert not r.ok and br.asked == ["main"]
+
+
+def test_the_backup_reads_only_when_the_main_model_is_down():
+    br = _Models(main=RuntimeError("throttled"), backup=GOOD)
+    r = read_bp(b"x", bedrock=br, models=["main", "backup"])
+    assert r.ok and r.model_id == "backup" and br.asked == ["main", "backup"]
