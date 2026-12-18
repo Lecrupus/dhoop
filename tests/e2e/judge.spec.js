@@ -55,3 +55,19 @@ test("API rejects impossible numbers instead of guessing", async ({ request }) =
   const body = await r.json();
   expect(body.ok).toBe(false);
 });
+
+test("the photo button is on the first screen, even on a small phone", async ({ page }) => {
+  const w = page.viewportSize().width;
+  await page.setViewportSize({ width: w, height: w < 600 ? 740 : 800 });
+  await page.goto("/");
+  const box = await page.locator("#upload-btn").boundingBox();
+  expect(box.y + box.height).toBeLessThan(w < 600 ? 740 : 800);
+});
+
+test("bad requests get clear answers, and strangers are not counted as real elders", async ({ request }) => {
+  const bad = await request.post("/api/try", { data: { typed: [124, 80, 72], sim_hour: 99 } });
+  expect(bad.status()).toBe(400);
+  expect((await request.get("/nope.png")).status()).toBe(404);
+  expect((await request.head("/")).status()).toBe(200);
+  expect(await (await request.get("/api/stats")).json()).toHaveProperty("visitors");
+});

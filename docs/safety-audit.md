@@ -14,6 +14,22 @@ Scope: `backend/dhoop/decide.py`, `flow.py`, `reader.py`, `infra/followup.asl.js
 | 3 | Written cards rounded the walk temperature ("14°") while the chart and postmark showed 13.9°. | Inconsistent numbers on one screen. | Cards show one decimal; spoken Hindi keeps whole degrees for listening. | `test_card_shows_the_same_decimal…` |
 | 4 | The web demo said "Family confirmed the call". | Same issue as #2. | Now "Family tapped 'I called' (that means someone says they called, not that he is fine)". | e2e `Family tapped` |
 
+### Found on 18 Dec, after a real failure
+
+At 06:45 IST Telegram timed out while asking a user "are you OK?" after a missed check-in. The workflow caught only `States.Timeout`, so the run failed and nobody was told. Looking for the same weakness elsewhere found six more. Tests: `tests/unit/test_failures.py`.
+
+| Finding | Fix |
+|---|---|
+| Any error in a "wait for him" step ended the run | Three retries with back-off; if he still can't be reached, that counts as silence and family is alerted, told truthfully that the message did not reach him |
+| A run that dies for any other reason was silent | An EventBridge rule on failed or timed-out runs starts `RescueFn`, which restarts it as a family alert (twice), then messages family directly |
+| 🆘, symptoms and red readings sent a Telegram message before starting the follow-up | Alarm first, talk second |
+| One relative blocking the bot stopped the others being told | Each is messaged separately; if nobody got it, the step is retried |
+| Telegram refusing an old button tap discarded the tap, even 🆘 | The refusal is logged and ignored |
+| The symptom question said "2 minutes" while the timer was 3 | Text corrected |
+| With no family linked, it still promised to tell them | It says nobody is linked and how to add someone |
+
+**Tested on live AWS, 18 Dec 16:57 IST**, with a throwaway test profile: a run made to crash was restarted and its family alert sent about 6 s later; an elder Telegram could not reach led to a family alert after 47 s.
+
 ## Checked, behaving as intended
 
 | Area | What the code does |
@@ -35,4 +51,4 @@ Scope: `backend/dhoop/decide.py`, `flow.py`, `reader.py`, `infra/followup.asl.js
 3. 12–14 °C for frailer people over 75 (reviewer's suggestion): not built, because age is not stored.
 4. Normal BP with an unreported symptom gets green plus "unwell? don't go, press 🆘". This depends on the elder reporting it. The reviewer named this false-reassurance risk.
 
-The video and README present the 3.5 °C figure as a **forecast difference in one illustrated morning**, not a health outcome.
+The video and README present the temperature gain as a **forecast difference in one illustrated morning**, not a health outcome.

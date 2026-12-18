@@ -1,6 +1,6 @@
 # Dhoop's rules ("Dhoop ka niyam")
 
-AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decide.py`](../backend/dhoop/decide.py), run in this order, and each decision logs the rule ID and every rule checked. 46 unit tests cover them ([`tests/unit/test_decide.py`](../tests/unit/test_decide.py)).
+AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decide.py`](../backend/dhoop/decide.py), run in this order, and each decision logs the rule ID and every rule checked. Unit tests cover them ([`tests/unit/test_decide.py`](../tests/unit/test_decide.py)).
 
 | ID | Condition | What Dhoop says | Why this threshold |
 |---|---|---|---|
@@ -10,6 +10,7 @@ AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decid
 | R3_LOW_OR_PULSE | Systolic < 90, or pulse < 50 or > 120 | 🔴 Same as R2 | Team's starting values, not from a guideline. Reviewer called < 90 "the right red line for 65+" and 50/120 "good cutoffs" [R] |
 | R4_HIGH_OR_ABOVE_NORMAL | Systolic 160–179 or diastolic 100–109 (ISH grade 2 [1]), **or** systolic ≥ 25 above his own normal, **or** resting pulse 101–120 | 🟡 Walk only in the first hour ≥ 12 °C before 4 pm, and only if he feels completely fine, otherwise skip today; none → indoor walking only | Grade 2 band from ISH 2020 [1]. Reviewer: walk later "only if it feels completely fine"; +25 is "a sensible warning"; a resting pulse over 100 is "worth a yellow warning" [R]. "Own normal" is the median of his last 7 non-red readings (needs 3), else the number he gave at sign-up |
 | R5_COLD_NOW | BP below those bands, but < 10 °C now | 🟡 "Dhoop aane dijiye": walk after the first hour ≥ 12 °C | Team's starting values; see below |
+| Time of day | Before 05:00 or from 16:00 | No walk is suggested now: at night it names the first warm morning hour, in the evening (R6_TOO_LATE) it says walk indoors and check again tomorrow | A time-of-day bound, not a medical threshold |
 | R6_WALK_NOW | Otherwise | 🟢 Walk now, in a cap, muffler and warm clothes. "Feel unwell? Don't go, press 🆘" | Reviewer named false reassurance (symptoms with a normal BP) as a top risk [R] |
 
 **Always:**
@@ -19,9 +20,10 @@ AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decid
 
 ## Why the cold matters (cited)
 
-- **North India, 978 adults, four seasons:** "Mean difference between winter and summer was 9.01 (95% CI: 7.74–10.28, p < 0.001) in systolic BP". Hypertension prevalence was 23.72% in winter vs 10.12% in summer. Goyal A et al., *Indian Heart J* 2018;70(3):360–367 [2].
-- **India, Million Death Study (2001–2013):** about 197,000 (121,000–259,000) deaths from stroke, ischaemic heart disease and respiratory disease at ages 30–69 in 2015 were attributable to **moderately cold** temperature, far more than to extreme cold or heat. Fu SH et al., *PLOS Medicine* 2018 [3].
-- **Older adults (France, 8,801 people aged 65+):** systolic BP fell about 8 mmHg from the coldest to the warmest temperature quintile, and the effect was larger in the oldest [4] `[VERIFY: numbers taken from a review quoting the paper; check the original]`.
+- **Same 978 adults measured in all four seasons, Ludhiana, Punjab:** systolic BP averaged 9.01 mmHg higher in winter than in summer (95% CI 7.74–10.28); hypertension prevalence was 23.72% in winter vs 10.12% in summer. One city, unadjusted means. Goyal A et al. [2].
+- **India, deaths on mornings as cold as ours:** 47,800 (16,800–70,600) medical deaths in 2015 were attributable to temperatures of 0.4–13.8 °C, and 29,600 (20,400–36,900) of them were at age 70 or over. Fu SH et al., Table 2 [3]. *Correction, 18 Dec:* we first quoted the paper's 197,000 figure, but that is for 13.8 °C and warmer, so it did not describe a 10–13 °C Patna morning. The same paper finds that far more deaths are linked to moderate cold, because there are far more such days.
+- **What this does not show:** the paper counts daily temperature and deaths, not walks. Nobody has measured whether walking two hours later prevents anything, and Dhoop does not claim it.
+- **Older adults, outdoor temperature on the day (France, 8,801 people aged 65+):** systolic BP was 8.0 mmHg lower in the warmest fifth of days (≥ 21.2 °C) than in the coldest (< 7.9 °C), and changes were larger in people over 80 [4]. Checked against the abstract, 18 Dec.
 
 ## About the 10 °C / 12 °C thresholds
 

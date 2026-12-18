@@ -446,9 +446,9 @@ async function loadStats() {
   try { s = await api("/api/stats"); } catch (e) { /* empty state below */ }
   const n = k => Number(s?.[k] || 0);
   if (!s || !n("readings")) {
-    $("#stats").innerHTML = `<div class="empty"><div class="cal" aria-hidden="true"><span>DEC</span><b>18</b></div>
-      <div><p lang="hi"><b>पायलट शुक्रवार 18 दिसंबर से।</b> अभी तक कोई असली सुबह नहीं।</p>
-      <p lang="en">Pre-pilot. Team members' fathers and grandfathers start on Fri 18 Dec at about 6 AM, with consent. From then these numbers come live from the Telegram bot. Demo checks on this page are never counted.</p></div></div>`;
+    $("#stats").innerHTML = `<div class="empty">
+      <div><p lang="hi"><b>पायलट शुरू हो रहा है।</b> अभी तक कोई असली सुबह दर्ज नहीं हुई।</p>
+      <p lang="en">Pre-pilot: no real morning recorded yet. Only consenting fathers and grandfathers who joined through a one-time team link will be counted here, live from the Telegram bot. Demo checks and visitors never are.</p></div></div>`;
     $("#stats-note").textContent = s ? "" : "Could not load the live numbers right now.";
     return;
   }
@@ -463,7 +463,7 @@ async function loadStats() {
     [n("warmer_walks_n") ? `+${(n("warmer_walks_sum_c") / n("warmer_walks_n")).toFixed(1)}°C` : "–", "औसतन गरम वॉक", "warmer walks, on average"],
   ];
   $("#stats").innerHTML = tiles.map(([v, h, e]) => `<div class="stat"><b>${esc(v)}</b><span lang="hi">${h}</span> <span lang="en">· ${e}</span></div>`).join("");
-  $("#stats-note").textContent = "Early pilot, live from the Telegram bot. Demo checks on this page are not counted.";
+  $("#stats-note").textContent = `Early pilot, live from the Telegram bot: consenting elders who joined by a team link. Not counted: demo checks on this page, and ${n("visitors")} other people who tried the bot.`;
 }
 
 init();

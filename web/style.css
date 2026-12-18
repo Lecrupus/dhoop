@@ -273,10 +273,7 @@ h1 span { display: block; }
 .stat { border: 1.5px solid var(--line); border-radius: var(--r-unit); padding: .6rem .8rem; background: var(--stock-hi); }
 .stat b { display: block; font: 800 1.9rem/1.1 var(--print); font-variant-numeric: tabular-nums; }
 .stat span { font-size: .88rem; color: var(--ink-2); }
-.empty { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2); align-items: start; padding: var(--s-3); border: 1.5px dashed var(--line); border-radius: var(--r-unit); }
-.empty .cal { width: 64px; border: 1.5px solid var(--ink); border-radius: var(--r-unit); text-align: center; background: var(--paper); overflow: hidden; }
-.empty .cal span { display: block; background: var(--ink); color: #fff; font: 700 .72rem/1.6 var(--print); letter-spacing: .06em; }
-.empty .cal b { display: block; font: 800 1.7rem/1.4 var(--print); }
+.empty { display: grid; gap: var(--s-2); align-items: start; padding: var(--s-3); border: 1.5px dashed var(--line); border-radius: var(--r-unit); }
 .empty p { margin: 0; } .empty p + p { margin-top: .3rem; color: var(--ink-2); font-size: .9rem; }
 
 /* ---------- honesty ---------- */
@@ -304,19 +301,26 @@ h1 span { display: block; }
 /* ---------- small screens ---------- */
 @media (max-width: 560px) {
   .masthead { padding: var(--s-2); gap: var(--s-2); }
-  .printed { padding: .4rem var(--s-3); }
+  .printed { padding: .35rem var(--s-3); font-size: .74rem; gap: .2rem .5rem; flex-wrap: nowrap; white-space: nowrap; }
   #tg { margin-left: auto; }
   .address { grid-template-columns: 1fr; padding: var(--s-3) var(--s-3) var(--s-2); }
   .address { grid-template-columns: 1fr auto; grid-template-areas: "to stamp" "h h" "hh hh" "l l" "le le"; column-gap: var(--s-2); }
   .salutation { display: contents; }
   .to { grid-area: to; align-self: center; margin: 0; }
   h1 { grid-area: h; } .h1-hi { grid-area: hh; } .lede { grid-area: l; } .lede-en { grid-area: le; }
-  .stamp { grid-area: stamp; width: 82px; }
-  .stamp-face { padding: 8px 6px; }
+  .stamp { grid-area: stamp; width: 76px; }
+  .stamp figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* source is repeated in the demo-clock note */
+  .to .en { display: block; margin: 0; }
+  h1 { font-size: 1.95rem; padding-bottom: .2em; }
+  .h1-hi { margin-top: .1rem; font-size: 1.35rem; }
+  .lede { margin: .5rem 0 .2rem; font-size: 1.1rem; line-height: 1.4; max-width: none; }
+  .lede-en { font-size: .88rem; line-height: 1.4; }
+  .address { row-gap: 0; padding: var(--s-2) var(--s-3) var(--s-1); }
+  .stamp-face { padding: 7px 2px; outline-offset: -4px; }
   .stamp-edge { padding: 5px; }
-  .stamp-sun { width: 24px; height: 24px; }
-  .stamp-t { font-size: 1.3rem; }
-  .stamp-h, .stamp-city { font-size: .72rem; }
+  .stamp-sun { width: 20px; height: 20px; }
+  .stamp-t { font-size: 1rem; }
+  .stamp-h, .stamp-city { font-size: .69rem; white-space: nowrap; }
   .stamp figcaption { font-size: .7rem; }
   .compose { padding: var(--s-1) var(--s-3) var(--s-3); }
   .samples { gap: 6px; }

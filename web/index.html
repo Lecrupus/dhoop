@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dhoop · धूप: a little sunlight, a little reassurance</title>
-<meta name="description" content="One photo of a home BP machine. Dhoop says, out loud in Hindi, whether to walk now, wait for the sun, or rest, and keeps alerting family until someone calls.">
+<meta name="description" content="One photo of a home BP machine. Dhoop says, out loud in Hindi, whether to walk now, wait for the sun, or rest, and alerts family up to four times until someone answers.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Dhoop · धूप: a little sunlight, a little reassurance">
+<meta property="og:description" content="One photo of Papa's BP machine on a cold morning, one answer out loud in Hindi.">
+<meta property="og:image" content="https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/og.jpg">
+<meta property="og:url" content="https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#c9d9e8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,7 +55,7 @@
         <h1 id="salute" lang="en"><span>A little sunlight.</span> <span>A little reassurance.</span></h1>
         <p class="h1-hi" lang="hi">थोड़ी धूप, थोड़ा सुकून।</p>
         <p class="lede" lang="hi">BP मशीन की एक फ़ोटो भेजिए। धूप बोलकर बताएगी: अभी वॉक पर जाइए, धूप का इंतज़ार कीजिए, या आराम कीजिए।</p>
-        <p class="lede-en" lang="en">One photo of the BP machine. Dhoop answers out loud in Hindi: walk now, wait for the sun, or rest. If it is dangerous, family is alerted until someone calls.</p>
+        <p class="lede-en" lang="en">One photo of the BP machine. Dhoop answers out loud in Hindi: walk now, wait for the sun, or rest. If it is dangerous, family is alerted, up to four times, until someone answers.</p>
       </div>
 
       <figure class="stamp" id="stamp" aria-labelledby="stamp-cap">
@@ -181,14 +188,14 @@
       <li data-svc="Amazon Polly"><b>Amazon Polly</b><span>speaks the answer in Hindi</span><em id="f-polly">–</em></li>
       <li data-svc="AWS Step Functions"><b>AWS Step Functions</b><span>rests, re-checks, alerts family until someone taps</span><em id="f-sfn">starts on red or 112 answers</em></li>
       <li data-svc="Amazon DynamoDB"><b>Amazon DynamoDB</b><span>keeps readings, demo runs and the daily limit</span><em>used on every check</em></li>
-      <li data-svc="Amazon EventBridge"><b>Amazon EventBridge</b><span>wakes the bot before the walk and checks he got back</span><em>bot only, not this demo</em></li>
+      <li data-svc="Amazon EventBridge"><b>Amazon EventBridge</b><span>sends the morning reminder, notices a missed check-in, and restarts any follow-up that dies</span><em>bot only, not this demo</em></li>
     </ol>
     <details id="trail-box" class="trail">
       <summary lang="en">How AWS powers this: the raw trail of the last check</summary>
       <ol id="trail"><li lang="en">Run a check above to see it.</li></ol>
       <p id="rules" class="rules" lang="en"></p>
     </details>
-    <p class="note" lang="en">126 automated tests, plus a browser journey against this live URL. Region ap-southeast-2.</p>
+    <p class="note" lang="en">167 automated tests, plus a browser journey against this live URL. Region ap-southeast-2.</p>
   </section>
 
   <section id="real" class="real" aria-labelledby="real-h">
@@ -204,7 +211,7 @@
       <tr><th scope="row">Photo reading, decision, voice, escalation</th><td>Real: the same AWS code the Telegram bot runs</td></tr>
       <tr><th scope="row">Clock and waits</th><td>Simulated: 6:00 AM, and 20 s instead of 15 min</td></tr>
       <tr><th scope="row">Sample readings, son's phone</th><td>Sample numbers; the phone is a mock-up showing the real alert text</td></tr>
-      <tr><th scope="row">Real mornings</th><td>Real: team members' fathers and grandfathers, with consent, from Fri 18 Dec</td></tr>
+      <tr><th scope="row">Real mornings</th><td>Real: team members' fathers and grandfathers, with consent; counted only if they joined through a one-time team link. Visitors who try the bot are not counted</td></tr>
     </table>
   </section>
 </main>
