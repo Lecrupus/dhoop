@@ -156,3 +156,10 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - Next: their own words, and each of them joining by a pilot link from their own phone.
 - **20:50, the grandfather's own words added** to the README, research log and video (new 6 s scene before the close, beside Papa's real photo). Labelled as passed on by family; one garbled word shown as "…". Video is now 2:57.5, -16 LUFS. `cut.py --only <ids>` re-renders single scenes. 173 unit tests pass.
 - The grandfather agreed to his words being shown publicly without his name (team lead confirmed).
+
+## Fri 18 Dec, 22:50–23:30 IST: an outside AI test found a real safety bug
+- **Chest pain sent the wrong family alert on the website** ("BP out of range again, 132/84"). Two causes: the API didn't pass the symptom to Step Functions, and the son's phone had fixed text. Both fixed; the page now shows the alert the server wrote. The bot named the symptom, but its family alert never said 112: now it does, also for 🆘 and an unanswered symptom question.
+- Also fixed: tappable 112, no 🆘 wording on the page, Stop/Play voice button, a bar that leads to the re-check, chest pain box above the buttons and cleared after each check, "Check the numbers" for typed errors, larger text, plain words for codes, a "close to 160/100" note on green answers. Full list: `docs/user-research.md`. Open question for a doctor: `docs/rules.md`.
+- **Deployed and live (c081bba).** 183 unit tests pass. The chest pain run, the 159/99 note and the 300/20 message were checked on the live functions through AWS; the page itself at 360 and 1280 px with stand-in answers.
+- **Not done:** 12 of 16 live browser tests could not run (HTTP 429, our network's 40 demo checks for today are used up; the 4 that need no check pass). Re-run after 05:30 IST on 19 Dec.
+- Video: the test count on the tally now says 183. Its website clips were recorded before these page changes.

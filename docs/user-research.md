@@ -15,3 +15,21 @@ The team lead's father and grandfather tried Dhoop, and the team lead reports th
 | Grandfather of a team member | "अरे बेटा! मुझे वो बो वाला बॉट बहुत पसंद आया! 😄" | "Oh, son! I really liked that [BP] bot!" ("बो" is as received; we read it as "BP") | Nothing yet: we still need to ask what confused him |
 
 He agreed to his words being shown publicly without his name (confirmed by the team lead, 18 Dec). One warm reaction from a relative, passed on by family. It shows he liked it, not that it helped his health.
+
+## Outside test of the live site by an AI (18 Dec)
+
+**This was an AI tester in a phone-sized desktop browser, not a person.** It counts as a bug hunt, not as user evidence. It scored idea 9, ease of use 6 and design 8 out of 10, before the fixes below.
+
+| What it found | What we changed |
+|---|---|
+| **Chest pain with 132/84: the son's phone said "BP out of range again (132/84)"**, with no chest pain and no 112 | The website now passes the cause to the workflow and shows the alert the server really wrote. The Telegram bot already named the symptom, but its family alert never said 112; now it does |
+| "Call 112 now" looked like a button but was text | It is a call link (`tel:112`) |
+| The page said "press 🆘", which only the bot has | The page says: tell someone at home |
+| "Hear it in Hindi" stopped the voice if tapped while it played | The button changes to "Stop" while it plays |
+| The re-check appeared 2.5 screens down with no sign of it | A bar at the bottom of the screen says what is needed and goes there |
+| The chest pain box was below the buttons and stayed ticked | It is above them, and clears after each check. Correcting a number keeps it |
+| 300/20 typed: "New photo needed" | "Check the numbers" |
+| Small text; codes such as `chest_pain` in messages | Larger text; plain words |
+| 159/99 is green, without saying it is close to 160/100 | Dhoop now says so, and to walk gently. Whether the line itself is right is an open question for a doctor (`docs/rules.md`) |
+
+It also read a clean generated image correctly (157/93/71) and confirmed that a picture that isn't a BP machine is refused. It could not judge the Hindi voice. **Still needed: real people trying it cold.**
