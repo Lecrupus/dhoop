@@ -145,3 +145,11 @@ def test_rekognition_with_only_two_numbers_asks_instead_of_guessing():
     r = read_bp(JPEG, rekognition=FakeRekognition([("106", 0.45, 0.2, 99), ("92", 0.7, 0.15, 99)]))
     assert not r.ok and r.problem == "unreadable" and r.systolic is None
     assert "लिखकर" in retake_message(r.problem)          # offers typing the numbers
+
+
+@pytest.mark.parametrize("pulse", [None, 12])
+def test_a_reading_without_a_believable_pulse_is_not_trusted(pulse):
+    """151/105/80, blurred, came back as a confident 105/80 with no pulse: a lost top row."""
+    ok, problem = judge({"is_bp_monitor": True, "systolic": 105, "diastolic": 80, "pulse": pulse,
+                                "confidence": 0.95, "problem": None})
+    assert not ok and problem == "unreadable"

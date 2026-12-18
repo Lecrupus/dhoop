@@ -71,7 +71,7 @@ flowchart LR
 
 ## Judge Q&A
 
-- **Why not let the LLM decide?** Because a 70-year-old's walk on a 7 °C morning is a safety call. Rules are reviewable, tested (33 tests) and identical every time. The AI does what code can't: read a photo of any ₹1,200 BP machine.
+- **Why not let the LLM decide?** Because a 70-year-old's walk on a 7 °C morning is a safety call. Rules are reviewable, unit-tested and identical every time. The AI does what code can't: read a photo of any ₹1,200 BP machine.
 - **What if Bedrock is down or unsure?** It falls back to the second model, then Rekognition, then asks for a retake or typed numbers. The path used is logged and shown.
 - **What if the family never answers?** It re-alerts every 15 minutes, up to 4 times, then tells the elder to call someone himself, and to call 112 if he has symptoms.
 - **What does it cost?** See [`docs/cost.md`](docs/cost.md).

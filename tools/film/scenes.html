@@ -37,7 +37,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--stock);col
 #hook .bp div{border:3px solid var(--line);border-radius:6px;background:var(--paper);padding:14px 26px;min-width:210px}
 #hook .bp span{display:block;font-size:30px;font-weight:600;color:var(--ink-2)}
 #hook .bp b{font-size:96px;line-height:1.05}
-#hook .ask{position:absolute;left:880px;top:820px;font-size:86px;line-height:1.1}
+#hook .ask{position:absolute;left:880px;top:712px;font-size:86px;line-height:1.1}
 #hook .ask small{display:block;font-family:var(--print);font-size:34px;font-weight:600;color:var(--ink-2)}
 
 /* ---------- intro ---------- */
@@ -66,8 +66,22 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--stock);col
 #arch .node.ext{border-style:dashed}
 #arch .node.side{background:var(--stock-hi)}
 #arch .lane{position:absolute;font-size:24px;font-weight:700;letter-spacing:.1em;color:var(--ink-2)}
-#arch .motto{position:absolute;left:0;right:0;bottom:150px;text-align:center;font-size:66px}
+#arch .motto{position:absolute;left:0;right:0;bottom:160px;text-align:center;font-size:62px}
 #arch .motto i{font-style:normal;padding:0 22px}
+
+/* ---------- broke: a real failure, then the same failures on purpose ---------- */
+#broke h2{position:absolute;left:110px;top:64px;font-size:60px}
+#broke .run{position:absolute;left:110px;right:110px;height:190px;border:3px solid var(--line);border-radius:6px;background:var(--paper);padding:20px 30px;display:grid;grid-template-columns:430px 1fr 330px;align-items:center;gap:30px}
+#broke .run b{display:block;font-size:33px;line-height:1.2}
+#broke .run small{display:block;font-size:24px;color:var(--ink-2);margin-top:6px;line-height:1.3}
+#broke .track{position:relative;height:14px;border-radius:7px;background:var(--stock-deep)}
+#broke .track i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:7px;background:var(--ink);animation:grow var(--d,1.2s) linear forwards;animation-delay:var(--at)}
+#broke .track span{position:absolute;top:30px;font-size:23px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+#broke .end{text-align:right;font-size:70px;line-height:1;font-weight:800}
+#broke .end small{font-size:25px;font-weight:700;color:inherit}
+#broke .run.bad{border-color:var(--stop)} #broke .run.bad .end{color:var(--stop)} #broke .run.bad .track i{background:var(--stop)}
+#broke .run.ok .end{color:var(--go)} #broke .run.ok .track i{background:var(--go)}
+#broke .note{position:absolute;left:110px;right:110px;bottom:140px;font-size:25px;color:var(--ink-2)}
 
 /* ---------- medical ---------- */
 #medical h2{position:absolute;left:110px;top:70px;font-size:60px}
@@ -136,8 +150,19 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--stock);col
 <section class="scene" id="arch">
   <h2 class="hand in" style="--at:.1s">How it works</h2>
   <svg class="wires" viewBox="0 0 1920 1080"></svg>
-  <span class="lane" style="left:110px;top:200px">ONE PHOTO, ONE ANSWER</span>
-  <span class="lane" style="left:110px;top:620px">FOLLOW-UP AND MEMORY</span>
+  <span class="lane" style="left:110px;top:176px">ONE PHOTO, ONE ANSWER</span>
+  <span class="lane" style="left:110px;top:660px">FOLLOW-UP AND MEMORY</span>
+</section>
+
+<section class="scene" id="broke">
+  <h2 class="hand in" style="--at:.1s">It failed for real. Then we broke it on purpose.</h2>
+  <div class="run bad in" style="top:190px;--at:var(--b1)"><div><b>Fri 18 Dec, 6:45 AM</b><small>Real missed check-in. Telegram timed out asking "are you OK?"</small></div>
+    <div class="track"><i style="--w:24%;--d:.9s;--at:var(--b1)"></i><span style="left:0">asked</span><span style="left:20%">run died at 12 s</span></div><div class="end">silence<small>nobody was told</small></div></div>
+  <div class="run ok in" style="top:400px;--at:var(--b2)"><div><b>Test: the run crashes</b><small>EventBridge sees the dead run and restarts it as a family alert</small></div>
+    <div class="track"><i style="--w:100%;--d:.8s;--at:var(--b2)"></i><span style="left:0">crash</span><span style="right:0">alert sent</span></div><div class="end"><span class="num">6 s</span><small>to the family alert</small></div></div>
+  <div class="run ok in" style="top:610px;--at:var(--b3)"><div><b>Test: Telegram can't reach him</b><small>Four tries, then "unreachable" counts as silence</small></div>
+    <div class="track"><i style="--w:100%;--d:1.6s;--at:var(--b3)"></i><span style="left:0">4 tries</span><span style="right:0">alert sent</span></div><div class="end"><span class="num">47 s</span><small>to the family alert</small></div></div>
+  <p class="note in" style="--at:var(--b3)">Both tests ran on live AWS, 18 Dec, 4:57 PM, with a throwaway test profile. Bars are not to one scale.</p>
 </section>
 
 <section class="scene" id="medical">
@@ -192,15 +217,15 @@ if (S.name === "hook") {
 if (S.name === "arch") {
   // nodes: [id, x, y, title, sub, class, cue]
   const N = [
-    ["photo", 110, 260, "Photo of the BP machine", "Telegram or the website", "ext", "a0"],
-    ["bedrock", 500, 260, "Amazon Bedrock", "Nova Lite reads the screen", "ai", "a1"],
-    ["rek", 500, 470, "Amazon Rekognition", "backup reader: needs all 3 numbers", "ai side", "a2"],
-    ["lambda", 890, 260, "AWS Lambda", "fixed rules decide (R1–R6)", "rules", "a3"],
-    ["meteo", 890, 470, "Open-Meteo", "hourly forecast (not AWS)", "ext side", "a4"],
-    ["polly", 1280, 260, "Amazon Polly", "speaks the answer in Hindi", "", "a5"],
-    ["sfn", 890, 680, "AWS Step Functions", "re-check, family alerts, max 4", "", "a6"],
-    ["eb", 500, 680, "Amazon EventBridge", "morning reminder, missed check-in", "side", "a7"],
-    ["ddb", 1280, 680, "Amazon DynamoDB", "every reading, every decision", "side", "a8"],
+    ["photo", 110, 230, "Photo of the BP machine", "Telegram or the website", "ext", "a0"],
+    ["bedrock", 500, 230, "Amazon Bedrock", "Nova Lite reads the screen", "ai", "a1"],
+    ["rek", 500, 412, "Amazon Rekognition", "backup reader: needs all 3 numbers", "ai side", "a2"],
+    ["lambda", 890, 230, "AWS Lambda", "fixed rules decide (R1–R6)", "rules", "a3"],
+    ["meteo", 890, 412, "Open-Meteo", "hourly forecast (not AWS)", "ext side", "a4"],
+    ["polly", 1280, 230, "Amazon Polly", "speaks the answer in Hindi", "", "a5"],
+    ["sfn", 890, 620, "AWS Step Functions", "re-check, family alerts, max 4", "", "a6"],
+    ["eb", 500, 620, "Amazon EventBridge", "reminders; restarts a dead run", "side", "a7"],
+    ["ddb", 1280, 620, "Amazon DynamoDB", "every reading, every decision", "side", "a8"],
   ];
   const svg = el.querySelector("svg.wires");
   const pos = {};
@@ -212,6 +237,7 @@ if (S.name === "arch") {
   });
   const W = [["photo", "bedrock", "a1", 1], ["bedrock", "rek", "a2", 0], ["bedrock", "lambda", "a3", 1], ["meteo", "lambda", "a4", 0], ["lambda", "polly", "a5", 1],
              ["lambda", "sfn", "a6", 0], ["eb", "sfn", "a7", 0], ["lambda", "ddb", "a8", 0]];
+  const BUS = 1235;      // Lambda's branch runs beside Open-Meteo, not through it
   const mid = (p, side) => side === "r" ? [p.x + p.w, p.y + p.h / 2] : side === "l" ? [p.x, p.y + p.h / 2] : side === "b" ? [p.x + p.w / 2, p.y + p.h] : [p.x + p.w / 2, p.y];
   W.forEach(([a, b, cue, hot]) => {
     const A = pos[a], B = pos[b];
@@ -220,7 +246,8 @@ if (S.name === "arch") {
     else if (Math.abs(A.x - B.x) < 10) { p1 = mid(A, A.y < B.y ? "b" : "t"); p2 = mid(B, A.y < B.y ? "t" : "b"); }
     else { p1 = mid(A, A.y < B.y ? "b" : "t"); p2 = mid(B, A.x < B.x ? "l" : "r"); }
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    const dpath = (p1[0] === p2[0] || p1[1] === p2[1]) ? `M${p1} L${p2}` : `M${p1} L${p1[0]},${p2[1]} L${p2}`;
+    const branch = a === "lambda" && (b === "sfn" || b === "ddb");
+    const dpath = branch ? `M${A.x + A.w},${A.y + 40} L${BUS},${A.y + 40} L${BUS},${B.y + 59} L${b === "sfn" ? B.x + B.w : B.x},${B.y + 59}` : (p1[0] === p2[0] || p1[1] === p2[1]) ? `M${p1} L${p2}` : `M${p1} L${p1[0]},${p2[1]} L${p2}`;
     path.setAttribute("d", dpath); path.setAttribute("class", `wire${hot ? " hot" : ""}`);
     svg.appendChild(path);
     const len = Math.ceil(path.getTotalLength()); path.style.setProperty("--len", len); path.style.setProperty("--at", `${C[cue] ?? 0}s`);
@@ -248,7 +275,7 @@ if (S.name === "tally") {
     [D.photos_exact, `/ ${D.photos_total}`, "real BP photos read exactly", "Amazon Bedrock, team members' machines", "t1", 0, ""],
     [D.tests, "", "automated tests passing", "unit tests + a browser journey on the live URL", "t2", 0, ""],
     [D.gain, "°C", "warmer walk, this morning's forecast", `${D.usual.toFixed(1)}° at 6:00 → ${D.walk.toFixed(1)}° after ${D.walkH}:00, Patna`, "t3", 1, "warm"],
-    [D.reviews, "", "medical review call", "a 4th-year MBBS student, quotes on record", "t4", 0, ""],
+    [D.syn_ok, `/ ${D.syn_n}`, "hard test screens read exactly", `drawn screens: tilt, glare, blur, dark. Plain OCR: ${D.ocr_ok}`, "t4", 0, ""],
   ];
   document.getElementById("tally-grid").innerHTML = T.map(([v, suf, p, s, cue, dec, cls], i) =>
     `<div class="t pop ${cls}" style="--at:${C[cue]}s"><b class="num"><span data-v="${v}" data-dec="${dec}" data-cue="${cue}">0</span><small style="font-size:.45em">${esc(suf)}</small></b><p>${esc(p)}</p><small>${esc(s)}</small></div>`).join("");

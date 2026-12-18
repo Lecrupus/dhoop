@@ -1,0 +1,9 @@
+file,condition,reader,ok,problem,confidence,read_by,true_systolic,true_diastolic,true_pulse,read_systolic,read_diastolic,read_pulse,exact
+real-01.jpg,,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,141,103,100,141,103,100,True
+real-01.jpg,,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,141,103,100,141,103,100,True
+real-01.jpg,,rekognition,False,unreadable,0.0,,141,103,100,,,,False
+real-01.jpg,,dhoop (full chain),True,,0.95,amazon.nova-lite-v1:0,141,103,100,141,103,100,True
+real-02.jpg,,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,147,106,92,147,106,92,True
+real-02.jpg,,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,147,106,92,147,106,92,True
+real-02.jpg,,rekognition,False,unreadable,0.0,,147,106,92,,,,False
+real-02.jpg,,dhoop (full chain),True,,0.95,amazon.nova-lite-v1:0,147,106,92,147,106,92,True

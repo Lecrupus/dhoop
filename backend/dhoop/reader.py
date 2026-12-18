@@ -92,9 +92,11 @@ def judge(data: dict) -> tuple[bool, Optional[str]]:
     s, d = data.get("systolic"), data.get("diastolic")
     if not (_plausible("systolic", s) and _plausible("diastolic", d)) or s <= d:
         return False, data.get("problem") or "unreadable"
-    p = data.get("pulse")
-    if p is not None and not _plausible("pulse", p):
-        return False, "unreadable"
+    # Every home machine shows three numbers. If one is missing we may have lost a row and slid the
+    # others up: both Nova models read a blurred 151/105/80 as a confident 105/80 (18 Dec benchmark),
+    # and Rekognition did the same on a real photo. Three numbers, or ask again.
+    if not _plausible("pulse", data.get("pulse")):
+        return False, data.get("problem") or "unreadable"
     if data.get("confidence", 0) < MIN_CONFIDENCE:
         return False, data.get("problem") or "low_confidence"
     return True, None
