@@ -179,3 +179,4 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Sat 19 Dec: published
 - This public history is a copy with two internal planning files removed. Dates, authors and messages are unchanged, but commit IDs differ from the ones quoted in this log and in the live page footer.
+- Public repo: https://github.com/Lecrupus/dhoop. Video, unlisted: https://youtu.be/qZNOUY94fl8 (2:58, plays signed out, AI voice disclosed in YouTube's own setting).

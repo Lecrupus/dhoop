@@ -4,7 +4,7 @@
 
 **Where it stands:** 2 of 2 real BP photos read correctly `Real` · Family trial: 2 people tried it. Pilot mornings start 19 Dec `Real` · 191 of 192 hard test screens read exactly, none wrong `Test`
 
-**Live, no login:** https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/ · **Telegram:** [@DhoopSubahBot](https://t.me/DhoopSubahBot) · **Video (under 3 min):** [ADD LINK] · Winter Hacks 2026 · Team DweepLakhsa
+**Live, no login:** https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/ · **Telegram:** [@DhoopSubahBot](https://t.me/DhoopSubahBot) · **Video (2:58):** https://youtu.be/qZNOUY94fl8 · Winter Hacks 2026 · Team DweepLakhsa
 
 ![Dhoop's answer for 164/96: wait for the sun, walk after 8:00 at 12.7 °C, with the morning's hourly temperatures](docs/img/hero.png)
 
@@ -22,7 +22,7 @@
 | **Built on AWS** | Take Bedrock away and the photo stops working: plain OCR read 53 of 192 hard screens, Dhoop 191. Step Functions waits for a person; EventBridge restarts a run that dies | [The comparison](#does-bedrock-earn-its-place) · [Each service's job](#where-aws-fits) | 0:25, 0:55, 1:35, 2:09 |
 | **Design and usability** | No login. Hindi first, spoken aloud. One answer, one next step, and numbers he can correct | Steps 1 to 3 above, on a phone | 0:18, 0:39 |
 | **Execution** | 200 unit tests and 16 browser checks against the live site. It failed once for real, so we fixed it and then broke it on purpose | [Silence is the alarm](#silence-is-the-alarm) · [tests/](tests/) · [safety audit](docs/safety-audit.md) | 1:19 |
-| **Demo video** | A real photo read live, a real Step Functions run and real AWS consoles. Nothing sped up; every cut is labelled | [ADD LINK] · [script](docs/demo-script.md) | all |
+| **Demo video** | A real photo read live, a real Step Functions run and real AWS consoles. Nothing sped up; every cut is labelled | [Watch](https://youtu.be/qZNOUY94fl8) · [script](docs/demo-script.md) | all |
 
 ## The problem
 A man over 60 in Bihar with high BP ties his shoes at 5:50 AM for the walk he takes every morning. It is 7 to 10 °C outside.
@@ -146,6 +146,6 @@ Least-privilege IAM per function · [teardown](TEARDOWN.md) · [build log](PROGR
 **AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team, using the hackathon-playbook and impeccable skills. The video's narration is an AI voice (Amazon Polly), disclosed on screen. Bedrock, Polly, Transcribe and Rekognition run inside the product.
 
 ## Team
-[ADD NAMES] · [who built what](CONTRIBUTIONS.md)
+DweepLakhsa · [who built what](CONTRIBUTIONS.md)
 
 > धूप डॉक्टर नहीं है। Dhoop is not a doctor and never talks about medicine. Chest pain, breathlessness or weakness on one side: call 112.
