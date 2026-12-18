@@ -14,4 +14,4 @@ The team lead's father and grandfather tried Dhoop, and the team lead reports th
 |---|---|---|---|
 | Grandfather of a team member | "अरे बेटा! मुझे वो बो वाला बॉट बहुत पसंद आया! 😄" | "Oh, son! I really liked that [BP] bot!" ("बो" is as received; we read it as "BP") | Nothing yet: we still need to ask what confused him |
 
-One warm reaction from a relative, passed on by family. It shows he liked it, not that it helped his health.
+He agreed to his words being shown publicly without his name (confirmed by the team lead, 18 Dec). One warm reaction from a relative, passed on by family. It shows he liked it, not that it helped his health.
