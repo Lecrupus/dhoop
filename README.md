@@ -55,10 +55,10 @@ Details: [docs/safety-audit.md](docs/safety-audit.md). **Limits:** this is not f
 ## What people changed
 | Who or what | What we heard or saw | What Dhoop does now |
 |---|---|---|
-| The team lead, about their grandfather | "When he feels dizzy he won't be able to see the bot" | Silence alerts the family; one 🆘 button, nothing to read |
+| The team lead, about their grandfather | "when my grandfather feels dizzy he will not be able to see the bot's interface, what then" | Silence alerts the family; one 🆘 button, nothing to read |
 | A 4th-year medical student | Dizziness alone isn't 112; a resting pulse over 100 is a warning; give an elder 3 minutes to answer | All three are rules now, with two more changes |
 | A doctor | 160/100 is a reasonable default; make it adjustable | `/limit` lowers one person's line, never above 160/100 |
-| An AI tester we asked to break it | Chest pain sent the family a message about BP | The alert names the symptom and says 112 |
+| An AI tester (not a person) on the live site | Chest pain sent the family a message about BP | The alert names the symptom and says 112 |
 | A real failure, 18 Dec, 06:45 | Telegram timed out and a follow-up died in silence | A dead run becomes a family alert |
 
 Sources, exact words and limits: [docs/user-research.md](docs/user-research.md), [docs/safety-audit.md](docs/safety-audit.md).
