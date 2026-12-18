@@ -33,3 +33,15 @@ He agreed to his words being shown publicly without his name (confirmed by the t
 | 159/99 is green, without saying it is close to 160/100 | Dhoop now says so, and to walk gently. Each person's limit can also be lowered in the bot, if his doctor says so (`docs/rules.md`) |
 
 It also read a clean generated image correctly (157/93/71) and confirmed that a picture that isn't a BP machine is refused. It could not judge the Hindi voice. **Still needed: real people trying it cold.**
+
+## A doctor on the 160/100 line (18 Dec, passed on by the team lead)
+
+Paraphrased, because we haven't yet asked for permission to quote. Specialty not recorded.
+
+| What the doctor advised | What we changed |
+|---|---|
+| 160/100 is a reasonable default for delaying a cold-morning walk without causing alert fatigue | Kept as the default |
+| 140/90 to 150/95 is safer for high-risk elders: heart disease, diabetes, an earlier stroke. Make it adjustable per person if their doctor wants it lower | `/limit` in the bot: 150/95 or 140/90, never above 160/100 |
+| 160/100 works well together with the "+25 above his own normal" check | Kept as it is |
+
+Informal advice on one threshold, not clinical validation.

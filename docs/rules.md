@@ -32,7 +32,7 @@ AI reads the machine. **These rules decide.** They live in [`backend/dhoop/decid
 
 Within 10 systolic or 5 diastolic of his limit, a green answer also says so, and to walk gently. That margin is the team's own choice.
 
-*Where this came from:* an outside test on 18 Dec questioned a green answer at 159/99. The team lead then passed on advice to keep 160/100 as the default and make it adjustable. We don't know the adviser's qualification, so this is **not** recorded as a doctor's review. A doctor's answer is still wanted.
+*Where this came from:* an outside test on 18 Dec questioned a green answer at 159/99. The team lead then asked a doctor, who, as passed on to us, called 160/100 a reasonable default that avoids alert fatigue, especially next to the +25 check, and said a lower line (140/90 to 150/95) is safer for high-risk elders, so it should be adjustable. One informal opinion on this one threshold, not clinical validation of Dhoop.
 
 ## About the 10 °C / 12 °C thresholds
 

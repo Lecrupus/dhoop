@@ -93,7 +93,7 @@ These are drawings, not photos. On our 2 **real** photos Dhoop read 2 exactly an
 | Sample readings, the son's phone on the website | Samples and a mock-up showing the real alert text (labelled) |
 | Family trial | The team lead's father and grandfather have tried Dhoop. The grandfather, passed on by the team lead: *"मुझे वो … बॉट बहुत पसंद आया!"* ("I really liked that bot!"). Informal, and not counted as pilot mornings ([full note](docs/user-research.md)) |
 | Real mornings | **None counted yet.** The pilot with our own fathers and grandfathers is starting. Only people who join by a one-time team link will be counted, live on the page |
-| Medical review | One recorded call with a 4th-year MBBS student. Informal; not clinical validation |
+| Medical review | One recorded call with a 4th-year MBBS student, and a doctor's advice on the 160/100 limit, passed on by the team lead. Informal; not clinical validation ([notes](docs/user-research.md)) |
 
 ## Run it
 ```bash
