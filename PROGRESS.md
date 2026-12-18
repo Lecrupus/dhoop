@@ -132,9 +132,19 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - **Audit as an outside judge** found a real failure: at 06:45 a missed check-in follow-up died when Telegram timed out, and nobody was told. The person had no family linked either. 0 real mornings so far.
 - **Alerts now survive failures** (83afa98): alarm first and talk second, three retries, "can't reach him" counts as silence, and an EventBridge safety net restarts any run that dies. Tested on live AWS at 16:57 with a throwaway profile: alert 6 s after a crash, 47 s for an unreachable elder. The test runs were then stopped.
 - **Real numbers are trustworthy:** only elders who join by a one-time team link count (`scripts/pilot_link.py`). Visitors and testers are counted apart. The old mixed counters are no longer shown.
-- **Benchmark, 64 drawn screens** (tilt, blur, glare, dark, far, noisy): full chain 63/64 exact, Rekognition alone 14/64. One confident misread, 151/105/80 read as 105/80. Fixed: three numbers or ask again. A fresh 64-screen holdout is running, because the first set was used to find the fault.
+- **Benchmark, 64 drawn screens** (tilt, blur, glare, dark, far, noisy): full chain 63/64 exact, Rekognition alone 14/64. One confident misread, 151/105/80 read as 105/80. Fixed: three numbers or ask again. A fresh 64-screen holdout followed, because the first set was used to find the fault (result in the next entry).
 - **Evidence corrected:** the 197,000-deaths figure is for 13.8 °C and warmer, so it did not fit our mornings. Now 47,800 (0.4–13.8 °C, 2015), 29,600 of them aged 70+, checked in the paper's Table 2. Three-City figure checked against its abstract.
 - **Costs** from AWS's Sydney price list: about $0.008 a morning, 97% of it the voice.
 - **Site:** photo button on the first screen of a 360 px phone, share card, favicon, real 404s, clear error for a bad hour.
 - Tests: 169 unit. Website takes re-recorded on the new build for the video.
 - Next: AWS console stills showing a Bedrock reading, video re-cut, README rewrite.
+
+## Fri 18 Dec, 17:50 IST to evening: a better reader, and the numbers to prove it
+- **The fresh test was bad news:** 55/64 exact and 9 confident misreads. One (177 read as 117) would have said "walk now". The earlier 63/64 was flattering.
+- **Changed the reader.** Prompts helped only a little (8 → 12 of the 21 hardest). Five Bedrock vision models compared; Qwen3-VL 235B read 23/23 of the hard set at 1.7 s, in Sydney, so it is now first. Nova Lite and Rekognition run only if it is down. A weaker reader no longer guesses when the main one says it can't read.
+- **Round 3, drawn after that:** 63/64 on the first run (110 read as 100, once). So every photo is now read twice in parallel and both must match. Re-run on all 192 drawn screens: 191 exact, 0 wrong, 1 asked again. Rekognition alone: 53. Both real photos exact, also live. Caveats in `eval/README.md`.
+- Cost is now about $0.010 a morning (was $0.008).
+- README rebuilt from the result files; costs and architecture updated.
+- **Video v4:** adds the real failure and the two live break tests, the model comparison, and readable AWS console stills with a Bedrock reading. Captions no longer wrap early or cover the picture.
+- Tests: 173 unit; Playwright 14/14 live at 360 and 1280 px.
+- Open, needs the team: YouTube link, public repo, names in CONTRIBUTIONS, real mornings Sat and Sun.

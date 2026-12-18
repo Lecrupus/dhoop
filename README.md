@@ -14,10 +14,10 @@
 
 | Criterion | Where to look |
 |---|---|
-| Idea and impact | One person, one winter moment; cited figures that match his temperatures; every rule reviewed by a medical student |
+| Idea and impact | One person, one winter moment; cited figures that match his temperatures; rules reviewed by a medical student, and five changes made because of it |
 | Built on AWS | Bedrock does what plain OCR can't (191 vs 53 of 192 hard screens); Step Functions and EventBridge keep the promise when things break |
 | Design and usability | No login, Hindi first, the photo button on the first phone screen, one answer and one next action |
-| Execution | 173 tests, browser tests on the live URL, and failures we caused on purpose in live AWS |
+| Execution | 173 unit tests, 14 browser checks on the live URL, and failures we caused on purpose in live AWS |
 | Demo video | [ADD LINK] · [script](docs/demo-script.md) |
 
 ## The problem
@@ -60,7 +60,7 @@ We drew BP screens with tilt, glare, blur, darkness, distance and noise, and gav
 | Nova Pro on Bedrock, alone | 58/64 | 6 | 0 |
 | Amazon Rekognition (plain OCR), alone | 16/64 | 0 | 48 |
 
-**Over all three rounds, 192 screens: Dhoop read 191 exactly, got 0 wrong, and asked again 1 time. Plain OCR read 53.**
+**Over all three rounds, 192 screens: Dhoop read 191 exactly, got 0 wrong, and asked again once. Plain OCR read 53.**
 
 The rounds changed the product, so here is what each one taught us:
 1. A blurred 151/105 came back as a confident "105/80": the top row was lost. Now it needs three numbers, or it asks again.

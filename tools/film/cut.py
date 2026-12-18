@@ -94,19 +94,19 @@ EDIT = [
             "Your BP is 147 over 106. That's high. Let the sun come up.")]),
 
   dict(id="website", beat="The same check on the website", kind="site", src="W1-site-photo.mp4",
-       parts=[(3.2, 7.6), (10.6, 13.3), (25.4, 35.4)],
+       parts=[(3.2, 6.6), (10.6, 13.2), (25.4, 35.4)],
        criterion="Design & Usability: answer first, numbers he can fix, an honest forecast",
        screen="Live site: photo upload → readings fill (147/106/92) → answer with postmark → morning strip (usual 6:00 vs walk after 8:00)",
-       chips=[(4.4, 6.4, "Cut: 3 s of reading"), (7.1, 9.3, "Cut: 12 s (voice playing, scrolling)")],
+       chips=[(3.4, 5.4, "Cut: 4 s of reading"), (6.0, 8.2, "Cut: 12 s (voice playing, scrolling)")],
        say=[(0.3, "The same check works on our website, with no login. He can correct any number."),
-            (7.3, f"The morning strip shows why: {spoken(USUAL)} degrees at six, {spoken(WALK_T)} after {spoken(WALK_H)}."),
+            (6.1, f"The morning strip shows why: {spoken(USUAL)} degrees at six, {spoken(WALK_T)} after {spoken(WALK_H)}."),
             (0, "Warmer is not a medical all-clear: go only if you feel completely fine.")]),
 
   dict(id="family", beat="Family alerts: a real Step Functions run", kind="site", src="W2-site-escalate.mp4",
-       parts=[(3.0, 14.4), (29.2, 44.4)],
+       parts=[(3.0, 14.4), (29.2, 38.4), (41.0, 44.6)],
        criterion="Built on AWS + Idea & Impact: the loop closes on a person, honestly worded",
        screen="Live site: 186/104 → red → timeline (Step Functions) → re-check 184/102 → son's phone mock-up → 'मैंने कॉल कर लिया' → run finished",
-       chips=[(11.4, 14.6, "Cut: 15 s of the demo rest (demo 20 s, real 15 min)")],
+       chips=[(11.4, 14.6, "Cut: 15 s of the demo rest (demo 20 s, real 15 min)"), (20.6, 22.8, "Cut: 3 s before the tap")],
        say=[(0.3, "When the numbers are dangerous, Papa isn't left alone with them."),
             (0, "One eighty-six over one-oh-four: no walk. Step Functions starts a real run, waits, and asks him to measure again."),
             (0, "Still one eighty-four. So his son is alerted, up to four times, until someone taps: I called."),
@@ -137,10 +137,10 @@ EDIT = [
             (0, "Dizziness alone now means: sit down, and tell the family. And when Papa replies, the silence alerts stop.")]),
 
   dict(id="proof", beat="It really runs: AWS consoles", kind="console",
-       parts=[("sfn-events.png", 5.0, (0.04, 0.36, 0.68, 1.0)), ("cw-decisions.png", 5.2, (0.26, 0.20, 0.82, 0.76)), ("ddb-item.png", 4.8, (0.0, 0.18, 0.76, 0.94))],
+       parts=[("sfn-events.png", 5.0, (0.04, 0.30, 0.68, 0.94)), ("cw-decisions.png", 5.2, (0.26, 0.20, 0.82, 0.76)), ("ddb-item.png", 4.2, (0.0, 0.12, 0.76, 0.88))],
        criterion="Built on AWS: real consoles, account details cropped",
        screen="AWS console stills: Step Functions events (four TaskFailed, then AlertFamily) → CloudWatch decision log (bedrock · qwen.qwen3-vl-235b-a22b · 147/106) → DynamoDB item of the same reading",
-       chips=[(0, 10.2, "Real AWS console · stills, slow zoom · account details cropped"), (10.2, 15.0, "Real AWS console · saved Fri 00:02, when Nova Lite was still the reader")],
+       chips=[(0, 10.2, "Real AWS console · stills, slow zoom · account details cropped"), (10.2, 14.4, "Real AWS console · saved Fri 00:02, when Nova Lite was still the reader")],
        say=[(0.2, "Here is that test in Step Functions: four failures, then the family alert."),
             (5.1, "In CloudWatch, Papa's photo: read by Bedrock, decided by a rule."),
             (10.3, "And in DynamoDB, his reading, with the model that read it.")]),
@@ -231,7 +231,7 @@ PHONE_H, PHONE_X, PHONE_Y = 1020, 90, 30
 
 def cap_png(text, small, where):
     box = {"band": "left:50%;transform:translateX(-50%);bottom:18px;width:max-content;max-width:1640px",
-           "right": "left:1100px;right:60px;bottom:44px;transform:none",
+           "right": "left:1100px;right:60px;bottom:22px;transform:none",
            "scene": "left:50%;transform:translateX(-50%);bottom:34px;width:max-content;max-width:1640px"}[where]
     sub = f'<small lang="en">{esc(small)}</small>' if small else ""
     return f'<div class=cap style="{box}">{text}{sub}</div>'
@@ -421,7 +421,7 @@ Rules (CLAUDE.md §10): problem by 0:12, AWS by 0:30, product by 0:50, 15–25 s
 
 - **Hook and Telegram:** Papa's real reading on his own Omron, shown with his consent (cropped to the machine). On Telegram the photo is pasted into the bot chat on our tester profile and read live by Amazon Bedrock. The walk prompt that follows arrives in seconds because the tester profile uses demo timers, which the messages label.
 - **Website:** the public site, recorded headless at 1080p. The clock is set to 6:00 AM; the forecast is the day's real one. The cursor is drawn so viewers can follow it.
-- **Family loop:** a real AWS Step Functions run started from the site. Its rest is 20 s instead of 15 min, and 10 s of that wait is cut and labelled. The son's phone is a mock-up showing the real alert text.
+- **Family loop:** a real AWS Step Functions run started from the site. Its rest is 20 s instead of 15 min, and 15 s of that wait is cut and labelled. The son's phone is a mock-up showing the real alert text.
 - **It failed for real:** the 18 Dec, 06:45 IST run is a real `FAILED` execution. The two tests ran on live AWS the same day at 16:57 with a throwaway profile (`docs/safety-audit.md`).
 - **Consoles:** real AWS console screens in ap-southeast-2, shown as stills with a slow zoom; account details are cropped out.
 - **Tally:** the temperature gain is a forecast for one morning, not a health outcome. The drawn screens are synthetic and labelled as such (`eval/README.md`).

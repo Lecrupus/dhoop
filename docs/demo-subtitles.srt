@@ -52,149 +52,145 @@ The same check works on our website, with no login.
 He can correct any number.
 
 14
-00:00:48,150 --> 00:00:50,583
+00:00:45,650 --> 00:00:48,083
 The morning strip shows why:
 
 15
-00:00:50,583 --> 00:00:53,650
+00:00:48,083 --> 00:00:51,150
 10.3 °C at 6:00, 12.7 after 8:00.
 
 16
-00:00:53,570 --> 00:00:55,702
+00:00:51,070 --> 00:00:53,202
 Warmer is not a medical all-clear:
 
 17
-00:00:55,702 --> 00:00:57,950
+00:00:53,202 --> 00:00:55,550
 go only if you feel completely fine.
 
 18
-00:00:58,250 --> 00:01:02,290
+00:00:55,850 --> 00:00:59,890
 When the numbers are dangerous, Papa isn't left alone with them.
 
 19
-00:01:02,210 --> 00:01:10,280
+00:00:59,810 --> 00:01:07,880
 186/104: no walk. Step Functions starts a real run, waits, and asks him to measure again.
 
 20
-00:01:10,200 --> 00:01:17,020
+00:01:07,800 --> 00:01:14,620
 Still 184. So his son is alerted, up to four times, until someone taps: I called.
 
 21
-00:01:16,940 --> 00:01:21,720
+00:01:14,540 --> 00:01:19,320
 If nobody does, Papa is told to call someone himself, or 112.
 
 22
-00:01:26,250 --> 00:01:28,408
+00:01:20,050 --> 00:01:22,208
 On Friday morning it failed for real:
 
 23
-00:01:28,408 --> 00:01:31,990
+00:01:22,208 --> 00:01:25,790
 Telegram timed out, and a missed check-in died in silence.
 
 24
-00:01:31,910 --> 00:01:35,010
+00:01:25,710 --> 00:01:28,810
 So we rebuilt it, then broke it on purpose.
 
 25
-00:01:34,930 --> 00:01:38,277
+00:01:28,730 --> 00:01:32,077
 A crash: family alert sent in 6 seconds.
 
 26
-00:01:38,277 --> 00:01:41,490
+00:01:32,077 --> 00:01:35,290
 An elder it can't reach: 47 seconds.
 
 27
-00:01:41,990 --> 00:01:46,580
+00:01:35,790 --> 00:01:40,380
 On Amazon Bedrock we tested five vision models, and kept the best.
 
 28
-00:01:46,500 --> 00:01:49,920
+00:01:40,300 --> 00:01:43,720
 Rules in Lambda decide, and Polly speaks Hindi.
 
 29
-00:01:49,840 --> 00:01:52,456
+00:01:43,640 --> 00:01:46,256
 Step Functions waits for people.
 
 30
-00:01:52,456 --> 00:01:56,707
+00:01:46,256 --> 00:01:50,507
 EventBridge reminds, and restarts any run that dies.
 
 31
-00:01:56,707 --> 00:01:58,460
+00:01:50,507 --> 00:01:52,260
 DynamoDB remembers.
 
 32
-00:01:58,380 --> 00:02:00,763
+00:01:52,180 --> 00:01:54,563
 AI reads. Rules decide.
 
 33
-00:02:00,763 --> 00:02:03,450
+00:01:54,563 --> 00:01:57,250
 People stay in the loop.
 
 34
-00:02:04,050 --> 00:02:07,812
-A fourth-year medical student reviewed our rules on a recorded call,
+00:01:57,850 --> 00:02:02,250
+A fourth-year medical student reviewed our rules, and five things changed.
 
 35
-00:02:07,812 --> 00:02:09,340
-and five things changed.
-
-36
-00:02:09,260 --> 00:02:11,077
+00:02:02,170 --> 00:02:03,987
 Dizziness alone now means:
 
-37
-00:02:11,077 --> 00:02:13,175
+36
+00:02:03,987 --> 00:02:06,085
 sit down, and tell the family.
 
-38
-00:02:13,175 --> 00:02:16,660
+37
+00:02:06,085 --> 00:02:09,570
 And when Papa replies, the silence alerts stop.
 
-39
-00:02:17,160 --> 00:02:19,384
+38
+00:02:10,070 --> 00:02:12,294
 Here is that test in Step Functions:
 
-40
-00:02:19,384 --> 00:02:21,870
+39
+00:02:12,294 --> 00:02:14,780
 four failures, then the family alert.
 
-41
-00:02:22,260 --> 00:02:24,331
+40
+00:02:14,970 --> 00:02:17,041
 In CloudWatch, Papa's photo:
 
-42
-00:02:24,331 --> 00:02:27,120
+41
+00:02:17,041 --> 00:02:19,830
 read by Bedrock, decided by a rule.
 
-43
-00:02:27,660 --> 00:02:31,700
+42
+00:02:20,170 --> 00:02:24,210
 And in DynamoDB, his reading, with the model that read it.
 
-44
-00:02:33,460 --> 00:02:37,070
+43
+00:02:24,570 --> 00:02:28,180
 So far: two real photos, both read exactly.
 
-45
-00:02:36,990 --> 00:02:44,530
+44
+00:02:28,100 --> 00:02:35,640
 On 192 drawn screens, 191 exact and none wrong. Plain OCR: 53.
 
-46
-00:02:44,450 --> 00:02:47,179
+45
+00:02:35,560 --> 00:02:38,289
 Friday's walk would be 2.4 °C warmer:
 
-47
-00:02:47,179 --> 00:02:49,740
+46
+00:02:38,289 --> 00:02:40,850
 a forecast, not a health result.
 
-48
-00:02:50,440 --> 00:02:55,010
+47
+00:02:41,250 --> 00:02:45,820
 A little sunlight in an everyday morning, and a family that stays close.
 
-49
-00:02:54,930 --> 00:02:57,048
+48
+00:02:45,740 --> 00:02:47,858
 Let the sun come up first.
 
-50
-00:02:57,048 --> 00:02:59,040
+49
+00:02:47,858 --> 00:02:49,850
 From team DweepLakhsa.
