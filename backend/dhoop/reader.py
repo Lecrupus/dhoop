@@ -2,6 +2,8 @@
 
 Primary: Qwen3-VL on Amazon Bedrock (Converse API, vision) returns schema-checked JSON. It was
 chosen by benchmark (eval/): Nova Lite, Nova Pro and Rekognition all confuse LCD digits such as 7 and 1.
+Every photo is read twice, at the same time, and both readings must match: the benchmark's one misread
+(110 as 100) was random, and a second look catches random slips.
 If the primary says it can't read the screen, we ask for a new photo: a weaker reader must not guess.
 Nova Lite, then Rekognition DetectText, are used only when the primary is down or returns nonsense.
 Every result says which path produced it, its confidence, latency and model ID.
@@ -13,6 +15,7 @@ import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, asdict, field
 from typing import Any, Optional
 
@@ -129,6 +132,29 @@ def read_with_bedrock(image: bytes, model_id: str, client) -> tuple[dict, dict]:
     return parse_model_json(text), meta
 
 
+NUMBERS = ("systolic", "diastolic", "pulse")
+
+
+def read_with_agreement(image: bytes, model_id: str, client, reads: int = 2) -> tuple[dict, dict]:
+    """The same photo, read `reads` times at once. Different numbers means we don't know: ask again."""
+    if reads < 2:
+        return read_with_bedrock(image, model_id, client)
+    with ThreadPoolExecutor(reads) as ex:
+        got = list(ex.map(lambda _: read_with_bedrock(image, model_id, client), range(reads)))
+    data, meta = dict(got[0][0]), dict(got[0][1])
+    meta["latency_ms"] = max(m["latency_ms"] for _, m in got)
+    for k in ("input_tokens", "output_tokens"):
+        meta[k] = sum(m[k] or 0 for _, m in got)
+    meta["reads"] = reads
+    for other, _ in got[1:]:
+        data["confidence"] = min(data["confidence"], other["confidence"])
+        if data.get("irregular_heartbeat_icon") != other.get("irregular_heartbeat_icon"):
+            data["irregular_heartbeat_icon"] = None
+        if any(data.get(k) != other.get(k) for k in NUMBERS):
+            data.update(systolic=None, diastolic=None, pulse=None, problem="readings_differ")
+    return data, meta
+
+
 def parse_rekognition(detections: list) -> dict:
     """Turn Rekognition WORD detections into a reading.
 
@@ -162,7 +188,7 @@ def parse_rekognition(detections: list) -> dict:
 
 
 def read_bp(image: bytes, bedrock=None, rekognition=None,
-            models: Optional[list] = None) -> ReadResult:
+            models: Optional[list] = None, reads: int = 2) -> ReadResult:
     """Read the screen. Moves to the next reader only if this one fails to answer."""
     models = models if models is not None else [
         m for m in (os.environ.get("DHOOP_MODEL_PRIMARY", "qwen.qwen3-vl-235b-a22b"),
@@ -176,7 +202,7 @@ def read_bp(image: bytes, bedrock=None, rekognition=None,
         for model_id in models:
             for _try in range(2):
                 try:
-                    data, meta = read_with_bedrock(image, model_id, bedrock)
+                    data, meta = read_with_agreement(image, model_id, bedrock, reads)
                 except ValueError as e:      # bad JSON / schema: retry once
                     attempts.append({"path": "bedrock", "model_id": model_id, "error": f"schema: {e}"})
                     continue

@@ -339,7 +339,7 @@ function renderFlow(r) {
   const set = (id, text) => { const el = $(id); if (el) el.innerHTML = text; };
   const bed = find("Amazon Bedrock"), rek = find("Amazon Rekognition"), met = find("Open-Meteo (not AWS)"), lam = find("AWS Lambda"), pol = find("Amazon Polly"), sfn = find("AWS Step Functions");
   const lit = new Set(["Amazon DynamoDB"]), skip = new Set();
-  if (bed) { lit.add("Amazon Bedrock"); set("#f-bedrock", [bed.model_id && `<code>${esc(bed.model_id)}</code>`, bed.latency_ms != null && `${bed.latency_ms} ms`, bed.ok === false && `not confident: ${esc(bed.problem || "")}`].filter(Boolean).join(" · ")); }
+  if (bed) { lit.add("Amazon Bedrock"); set("#f-bedrock", [bed.model_id && `<code>${esc(bed.model_id)}</code>`, bed.reads > 1 && `read ${bed.reads} times, must match`, bed.latency_ms != null && `${bed.latency_ms} ms`, bed.ok === false && `not confident: ${esc(bed.problem || "")}`].filter(Boolean).join(" · ")); }
   else { skip.add("Amazon Bedrock"); set("#f-bedrock", r.reading?.path === "typed" ? "skipped: the numbers were typed" : "not used"); }
   if (rek) { lit.add("Amazon Rekognition"); set("#f-rekognition", [rek.latency_ms != null && `${rek.latency_ms} ms`, rek.ok === false && `not used: ${esc(rek.problem || "")}`].filter(Boolean).join(" · ") || "ran"); }
   else { skip.add("Amazon Rekognition"); set("#f-rekognition", "not needed this time"); }

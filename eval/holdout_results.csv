@@ -1,0 +1,257 @@
+file,condition,reader,ok,problem,confidence,read_by,true_systolic,true_diastolic,true_pulse,read_systolic,read_diastolic,read_pulse,exact
+clean-1.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,110,70,98,110,70,98,True
+clean-1.jpg,clean,amazon.nova-pro-v1:0,True,,1.0,amazon.nova-pro-v1:0,110,70,98,110,70,98,True
+clean-1.jpg,clean,rekognition,False,unreadable,0.0,,110,70,98,,,,False
+clean-2.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,172,56,117,172,56,117,True
+clean-2.jpg,clean,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,172,56,117,172,96,117,False
+clean-2.jpg,clean,rekognition,False,low_confidence,0.0,,172,56,117,,,,False
+clean-3.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,139,85,65,139,85,65,True
+clean-3.jpg,clean,amazon.nova-pro-v1:0,True,,1.0,amazon.nova-pro-v1:0,139,85,65,139,85,65,True
+clean-3.jpg,clean,rekognition,False,unreadable,0.0,,139,85,65,,,,False
+clean-4.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,124,86,89,124,86,89,True
+clean-4.jpg,clean,amazon.nova-pro-v1:0,True,,1.0,amazon.nova-pro-v1:0,124,86,89,124,86,89,True
+clean-4.jpg,clean,rekognition,True,,0.855,rekognition:DetectText,124,86,89,124,86,89,True
+clean-5.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,180,93,98,180,93,98,True
+clean-5.jpg,clean,amazon.nova-pro-v1:0,True,,1.0,amazon.nova-pro-v1:0,180,93,98,180,93,98,True
+clean-5.jpg,clean,rekognition,False,unreadable,0.0,,180,93,98,,,,False
+clean-6.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,205,55,78,205,55,78,True
+clean-6.jpg,clean,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,205,55,78,205,55,78,True
+clean-6.jpg,clean,rekognition,True,,0.844,rekognition:DetectText,205,55,78,205,55,78,True
+clean-7.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,146,80,97,146,80,97,True
+clean-7.jpg,clean,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,146,80,97,146,80,91,False
+clean-7.jpg,clean,rekognition,True,,0.87,rekognition:DetectText,146,80,97,146,80,97,True
+clean-8.jpg,clean,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,204,118,66,204,118,66,True
+clean-8.jpg,clean,amazon.nova-pro-v1:0,True,,0.99,amazon.nova-pro-v1:0,204,118,66,204,118,66,True
+clean-8.jpg,clean,rekognition,False,unreadable,0.0,,204,118,66,,,,False
+tilt-1.jpg,tilt,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,168,72,106,168,112,106,False
+tilt-1.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,168,72,106,168,112,106,False
+tilt-1.jpg,tilt,rekognition,True,,0.879,rekognition:DetectText,168,72,106,168,72,106,True
+tilt-2.jpg,tilt,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,150,99,58,150,99,58,True
+tilt-2.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,150,99,58,150,99,58,True
+tilt-2.jpg,tilt,rekognition,True,,0.846,rekognition:DetectText,150,99,58,150,99,58,True
+tilt-3.jpg,tilt,amazon.nova-lite-v1:0,False,unreadable,0.0,,106,59,112,,,,False
+tilt-3.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,106,59,112,106,59,112,True
+tilt-3.jpg,tilt,rekognition,False,low_confidence,0.0,,106,59,112,,,,False
+tilt-4.jpg,tilt,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,99,72,56,99,72,56,True
+tilt-4.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,99,72,56,99,72,56,True
+tilt-4.jpg,tilt,rekognition,False,unreadable,0.0,,99,72,56,,,,False
+tilt-5.jpg,tilt,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,186,107,66,186,107,66,True
+tilt-5.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,186,107,66,186,107,66,True
+tilt-5.jpg,tilt,rekognition,True,,0.881,rekognition:DetectText,186,107,66,186,107,66,True
+tilt-6.jpg,tilt,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,184,86,104,184,86,104,True
+tilt-6.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,184,86,104,184,86,104,True
+tilt-6.jpg,tilt,rekognition,True,,0.866,rekognition:DetectText,184,86,104,184,86,104,True
+tilt-7.jpg,tilt,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,116,89,55,116,89,55,True
+tilt-7.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,116,89,55,116,89,55,True
+tilt-7.jpg,tilt,rekognition,False,unreadable,0.0,,116,89,55,,,,False
+tilt-8.jpg,tilt,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,113,73,55,119,73,55,False
+tilt-8.jpg,tilt,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,113,73,55,113,73,55,True
+tilt-8.jpg,tilt,rekognition,False,unreadable,0.0,,113,73,55,,,,False
+blur-1.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,186,62,80,186,62,80,True
+blur-1.jpg,blur,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,186,62,80,186,62,80,True
+blur-1.jpg,blur,rekognition,True,,0.885,rekognition:DetectText,186,62,80,186,62,80,True
+blur-2.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,115,80,75,115,80,75,True
+blur-2.jpg,blur,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,115,80,75,115,80,75,True
+blur-2.jpg,blur,rekognition,False,unreadable,0.0,,115,80,75,,,,False
+blur-3.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,171,112,76,171,112,76,True
+blur-3.jpg,blur,amazon.nova-pro-v1:0,False,unreadable,0.0,,171,112,76,,,,False
+blur-3.jpg,blur,rekognition,False,unreadable,0.0,,171,112,76,,,,False
+blur-4.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,99,68,75,99,68,75,True
+blur-4.jpg,blur,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,99,68,75,99,68,75,True
+blur-4.jpg,blur,rekognition,True,,0.891,rekognition:DetectText,99,68,75,99,68,75,True
+blur-5.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,135,95,95,135,95,95,True
+blur-5.jpg,blur,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,135,95,95,135,95,95,True
+blur-5.jpg,blur,rekognition,False,unreadable,0.0,,135,95,95,,,,False
+blur-6.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,122,59,59,122,59,59,True
+blur-6.jpg,blur,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,122,59,59,122,59,59,True
+blur-6.jpg,blur,rekognition,True,,0.876,rekognition:DetectText,122,59,59,122,59,59,True
+blur-7.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,188,101,78,188,101,78,True
+blur-7.jpg,blur,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,188,101,78,188,101,78,True
+blur-7.jpg,blur,rekognition,False,low_confidence,0.0,,188,101,78,,,,False
+blur-8.jpg,blur,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,123,81,96,123,81,96,True
+blur-8.jpg,blur,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,123,81,96,123,81,96,True
+blur-8.jpg,blur,rekognition,False,low_confidence,0.0,,123,81,96,,,,False
+glare-1.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,177,62,64,117,62,64,False
+glare-1.jpg,glare,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,177,62,64,117,62,64,False
+glare-1.jpg,glare,rekognition,True,,0.809,rekognition:DetectText,177,62,64,177,62,64,True
+glare-2.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,121,58,56,121,58,56,True
+glare-2.jpg,glare,amazon.nova-pro-v1:0,True,,0.9,amazon.nova-pro-v1:0,121,58,56,121,58,56,True
+glare-2.jpg,glare,rekognition,False,unreadable,0.0,,121,58,56,,,,False
+glare-3.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,207,114,113,207,114,113,True
+glare-3.jpg,glare,amazon.nova-pro-v1:0,True,,0.9,amazon.nova-pro-v1:0,207,114,113,207,114,113,True
+glare-3.jpg,glare,rekognition,False,unreadable,0.0,,207,114,113,,,,False
+glare-4.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,126,95,82,126,95,82,True
+glare-4.jpg,glare,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,126,95,82,126,95,82,True
+glare-4.jpg,glare,rekognition,True,,0.859,rekognition:DetectText,126,95,82,126,95,82,True
+glare-5.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,106,57,93,106,57,93,True
+glare-5.jpg,glare,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,106,57,93,106,57,93,True
+glare-5.jpg,glare,rekognition,True,,0.854,rekognition:DetectText,106,57,93,106,57,34,False
+glare-6.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,111,75,87,111,75,87,True
+glare-6.jpg,glare,amazon.nova-pro-v1:0,True,,0.9,amazon.nova-pro-v1:0,111,75,87,111,75,87,True
+glare-6.jpg,glare,rekognition,False,unreadable,0.0,,111,75,87,,,,False
+glare-7.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,130,95,114,130,95,114,True
+glare-7.jpg,glare,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,130,95,114,130,95,114,True
+glare-7.jpg,glare,rekognition,False,unreadable,0.0,,130,95,114,,,,False
+glare-8.jpg,glare,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,184,79,99,184,79,99,True
+glare-8.jpg,glare,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,184,79,99,184,79,99,True
+glare-8.jpg,glare,rekognition,True,,0.883,rekognition:DetectText,184,79,99,184,79,66,False
+dim-1.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,193,58,75,193,58,75,True
+dim-1.jpg,dim,amazon.nova-pro-v1:0,True,,0.99,amazon.nova-pro-v1:0,193,58,75,193,58,75,True
+dim-1.jpg,dim,rekognition,False,unreadable,0.0,,193,58,75,,,,False
+dim-2.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,123,76,58,123,76,58,True
+dim-2.jpg,dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,123,76,58,123,76,58,True
+dim-2.jpg,dim,rekognition,True,,0.866,rekognition:DetectText,123,76,58,123,76,58,True
+dim-3.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,122,57,81,122,57,81,True
+dim-3.jpg,dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,122,57,81,122,57,81,True
+dim-3.jpg,dim,rekognition,False,unreadable,0.0,,122,57,81,,,,False
+dim-4.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,192,79,102,192,79,102,True
+dim-4.jpg,dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,192,79,102,192,79,102,True
+dim-4.jpg,dim,rekognition,False,unreadable,0.0,,192,79,102,,,,False
+dim-5.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,147,68,88,147,68,88,True
+dim-5.jpg,dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,147,68,88,147,68,88,True
+dim-5.jpg,dim,rekognition,True,,0.847,rekognition:DetectText,147,68,88,147,68,88,True
+dim-6.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,179,120,96,179,120,96,True
+dim-6.jpg,dim,amazon.nova-pro-v1:0,False,unreadable,0.0,,179,120,96,,,,False
+dim-6.jpg,dim,rekognition,True,,0.89,rekognition:DetectText,179,120,96,120,96,60,False
+dim-7.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,179,77,56,179,77,56,True
+dim-7.jpg,dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,179,77,56,119,77,56,False
+dim-7.jpg,dim,rekognition,False,unreadable,0.0,,179,77,56,,,,False
+dim-8.jpg,dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,174,73,87,174,73,81,False
+dim-8.jpg,dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,174,73,87,174,73,81,False
+dim-8.jpg,dim,rekognition,True,,0.867,rekognition:DetectText,174,73,87,174,87,30,False
+far-1.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,159,89,112,159,89,112,True
+far-1.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,159,89,112,159,89,112,True
+far-1.jpg,far,rekognition,False,low_confidence,0.0,,159,89,112,,,,False
+far-2.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,98,60,109,98,60,109,True
+far-2.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,98,60,109,98,60,109,True
+far-2.jpg,far,rekognition,True,,0.89,rekognition:DetectText,98,60,109,98,60,109,True
+far-3.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,107,80,77,107,80,77,True
+far-3.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,107,80,77,107,80,77,True
+far-3.jpg,far,rekognition,True,,0.802,rekognition:DetectText,107,80,77,107,80,66,False
+far-4.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,192,73,97,192,73,91,False
+far-4.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,192,73,97,192,73,91,False
+far-4.jpg,far,rekognition,False,unreadable,0.0,,192,73,97,,,,False
+far-5.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,132,102,96,132,102,96,True
+far-5.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,132,102,96,132,102,96,True
+far-5.jpg,far,rekognition,False,unreadable,0.0,,132,102,96,,,,False
+far-6.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,162,80,56,162,80,56,True
+far-6.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,162,80,56,162,80,56,True
+far-6.jpg,far,rekognition,True,,0.886,rekognition:DetectText,162,80,56,162,80,56,True
+far-7.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,194,97,64,194,97,64,True
+far-7.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,194,97,64,194,97,64,True
+far-7.jpg,far,rekognition,True,,0.888,rekognition:DetectText,194,97,64,194,97,64,True
+far-8.jpg,far,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,174,67,79,174,67,79,True
+far-8.jpg,far,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,174,67,79,174,67,79,True
+far-8.jpg,far,rekognition,True,,0.889,rekognition:DetectText,174,67,79,174,67,79,True
+noisy-1.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,194,94,95,194,94,95,True
+noisy-1.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,194,94,95,194,94,95,True
+noisy-1.jpg,noisy,rekognition,True,,0.888,rekognition:DetectText,194,94,95,194,94,95,True
+noisy-2.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,197,81,87,197,81,87,True
+noisy-2.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,197,81,87,197,81,81,False
+noisy-2.jpg,noisy,rekognition,False,unreadable,0.0,,197,81,87,,,,False
+noisy-3.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,153,96,90,153,96,90,True
+noisy-3.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,153,96,90,153,96,90,True
+noisy-3.jpg,noisy,rekognition,True,,0.882,rekognition:DetectText,153,96,90,96,90,39,False
+noisy-4.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,169,59,103,169,59,103,True
+noisy-4.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,169,59,103,169,95,109,False
+noisy-4.jpg,noisy,rekognition,False,unreadable,0.0,,169,59,103,,,,False
+noisy-5.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,148,82,79,148,82,79,True
+noisy-5.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,148,82,79,148,82,79,True
+noisy-5.jpg,noisy,rekognition,True,,0.887,rekognition:DetectText,148,82,79,148,82,46,False
+noisy-6.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,138,102,93,138,102,99,False
+noisy-6.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,138,102,93,138,102,99,False
+noisy-6.jpg,noisy,rekognition,False,unreadable,0.0,,138,102,93,,,,False
+noisy-7.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,101,59,74,101,59,74,True
+noisy-7.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,101,59,74,101,59,74,True
+noisy-7.jpg,noisy,rekognition,False,low_confidence,0.0,,101,59,74,,,,False
+noisy-8.jpg,noisy,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,195,97,52,195,97,52,True
+noisy-8.jpg,noisy,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,195,97,52,195,97,52,True
+noisy-8.jpg,noisy,rekognition,True,,0.827,rekognition:DetectText,195,97,52,195,97,52,True
+tilt-glare-dim-1.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,187,93,73,187,99,73,False
+tilt-glare-dim-1.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,187,93,73,187,99,73,False
+tilt-glare-dim-1.jpg,tilt+glare+dim,rekognition,False,unreadable,0.0,,187,93,73,,,,False
+tilt-glare-dim-2.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,186,93,111,185,93,111,False
+tilt-glare-dim-2.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.9,amazon.nova-pro-v1:0,186,93,111,185,93,111,False
+tilt-glare-dim-2.jpg,tilt+glare+dim,rekognition,False,unreadable,0.0,,186,93,111,,,,False
+tilt-glare-dim-3.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,197,78,63,197,118,63,False
+tilt-glare-dim-3.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,197,78,63,197,118,63,False
+tilt-glare-dim-3.jpg,tilt+glare+dim,rekognition,True,,0.889,rekognition:DetectText,197,78,63,197,78,63,True
+tilt-glare-dim-4.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,146,114,106,146,114,106,True
+tilt-glare-dim-4.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,146,114,106,146,114,106,True
+tilt-glare-dim-4.jpg,tilt+glare+dim,rekognition,False,low_confidence,0.0,,146,114,106,,,,False
+tilt-glare-dim-5.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,157,89,65,157,89,65,True
+tilt-glare-dim-5.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,157,89,65,157,89,65,True
+tilt-glare-dim-5.jpg,tilt+glare+dim,rekognition,True,,0.841,rekognition:DetectText,157,89,65,157,89,65,True
+tilt-glare-dim-6.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,False,unreadable,0.0,,128,55,112,,,,False
+tilt-glare-dim-6.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,128,55,112,128,55,112,True
+tilt-glare-dim-6.jpg,tilt+glare+dim,rekognition,False,low_confidence,0.0,,128,55,112,,,,False
+tilt-glare-dim-7.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,163,96,57,163,96,57,True
+tilt-glare-dim-7.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,163,96,57,163,96,57,True
+tilt-glare-dim-7.jpg,tilt+glare+dim,rekognition,True,,0.873,rekognition:DetectText,163,96,57,163,96,57,True
+tilt-glare-dim-8.jpg,tilt+glare+dim,amazon.nova-lite-v1:0,True,,0.95,amazon.nova-lite-v1:0,193,80,88,193,80,88,True
+tilt-glare-dim-8.jpg,tilt+glare+dim,amazon.nova-pro-v1:0,True,,0.95,amazon.nova-pro-v1:0,193,80,88,193,80,88,True
+tilt-glare-dim-8.jpg,tilt+glare+dim,rekognition,False,low_confidence,0.0,,193,80,88,,,,False
+clean-1.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,110,70,98,110,70,98,True
+clean-2.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,172,56,117,172,56,117,True
+clean-3.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,139,85,65,139,85,65,True
+clean-4.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,124,86,89,124,86,89,True
+clean-5.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,180,93,98,180,93,98,True
+clean-6.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,205,55,78,205,55,78,True
+clean-7.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,146,80,97,146,80,97,True
+clean-8.jpg,clean,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,204,118,66,204,118,66,True
+tilt-1.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,168,72,106,168,72,106,True
+tilt-2.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,150,99,58,150,99,58,True
+tilt-3.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,106,59,112,106,59,112,True
+tilt-4.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,99,72,56,99,72,56,True
+tilt-5.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,186,107,66,186,107,66,True
+tilt-6.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,184,86,104,184,86,104,True
+tilt-7.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,116,89,55,116,89,55,True
+tilt-8.jpg,tilt,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,113,73,55,113,73,55,True
+blur-1.jpg,blur,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,186,62,80,186,62,80,True
+blur-2.jpg,blur,dhoop (full chain),True,,0.85,qwen.qwen3-vl-235b-a22b,115,80,75,115,80,75,True
+blur-3.jpg,blur,dhoop (full chain),True,,0.85,qwen.qwen3-vl-235b-a22b,171,112,76,171,112,76,True
+blur-4.jpg,blur,dhoop (full chain),True,,0.85,qwen.qwen3-vl-235b-a22b,99,68,75,99,68,75,True
+blur-5.jpg,blur,dhoop (full chain),True,,0.85,qwen.qwen3-vl-235b-a22b,135,95,95,135,95,95,True
+blur-6.jpg,blur,dhoop (full chain),True,,0.85,qwen.qwen3-vl-235b-a22b,122,59,59,122,59,59,True
+blur-7.jpg,blur,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,188,101,78,188,101,78,True
+blur-8.jpg,blur,dhoop (full chain),True,,0.85,qwen.qwen3-vl-235b-a22b,123,81,96,123,81,96,True
+glare-1.jpg,glare,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,177,62,64,177,62,64,True
+glare-2.jpg,glare,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,121,58,56,121,58,56,True
+glare-3.jpg,glare,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,207,114,113,207,114,113,True
+glare-4.jpg,glare,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,126,95,82,126,95,82,True
+glare-5.jpg,glare,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,106,57,93,106,57,93,True
+glare-6.jpg,glare,dhoop (full chain),True,,0.85,qwen.qwen3-vl-235b-a22b,111,75,87,111,75,87,True
+glare-7.jpg,glare,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,130,95,114,130,95,114,True
+glare-8.jpg,glare,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,184,79,99,184,79,99,True
+dim-1.jpg,dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,193,58,75,193,58,75,True
+dim-2.jpg,dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,123,76,58,123,76,58,True
+dim-3.jpg,dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,122,57,81,122,57,81,True
+dim-4.jpg,dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,192,79,102,192,79,102,True
+dim-5.jpg,dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,147,68,88,147,68,88,True
+dim-6.jpg,dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,179,120,96,179,120,96,True
+dim-7.jpg,dim,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,179,77,56,179,77,56,True
+dim-8.jpg,dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,174,73,87,174,73,87,True
+far-1.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,159,89,112,159,89,112,True
+far-2.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,98,60,109,98,60,109,True
+far-3.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,107,80,77,107,80,77,True
+far-4.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,192,73,97,192,73,97,True
+far-5.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,132,102,96,132,102,96,True
+far-6.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,162,80,56,162,80,56,True
+far-7.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,194,97,64,194,97,64,True
+far-8.jpg,far,dhoop (full chain),True,,0.98,qwen.qwen3-vl-235b-a22b,174,67,79,174,67,79,True
+noisy-1.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,194,94,95,194,94,95,True
+noisy-2.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,197,81,87,197,81,87,True
+noisy-3.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,153,96,90,153,96,90,True
+noisy-4.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,169,59,103,169,59,103,True
+noisy-5.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,148,82,79,148,82,79,True
+noisy-6.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,138,102,93,138,102,93,True
+noisy-7.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,101,59,74,101,59,74,True
+noisy-8.jpg,noisy,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,195,97,52,195,97,52,True
+tilt-glare-dim-1.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,187,93,73,187,93,73,True
+tilt-glare-dim-2.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,186,93,111,186,93,111,True
+tilt-glare-dim-3.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,197,78,63,197,78,63,True
+tilt-glare-dim-4.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,146,114,106,146,114,106,True
+tilt-glare-dim-5.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,157,89,65,157,89,65,True
+tilt-glare-dim-6.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,128,55,112,128,55,112,True
+tilt-glare-dim-7.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,163,96,57,163,96,57,True
+tilt-glare-dim-8.jpg,tilt+glare+dim,dhoop (full chain),True,,0.95,qwen.qwen3-vl-235b-a22b,193,80,88,193,80,88,True

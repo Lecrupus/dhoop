@@ -1,87 +1,111 @@
-# Dhoop: "Papa, dhoop aane dijiye"
+# Dhoop · धूप: a little sunlight, a little reassurance
 
-**One photo of his BP machine on a cold morning, and he hears in Hindi whether to walk now, wait for the sun, or rest. If it's dangerous, his family is alerted until someone calls him.**
+**On a cold morning, Papa sends one photo of his BP machine and hears, in Hindi, whether to walk now, wait for the sun, or rest. If the numbers are dangerous, his family is alerted, up to four times, until someone answers.**
 
-**Live (no login):** https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/ · **Video (2:50):** [ADD LINK] · **Blog:** [ADD LINK] · Winter Hacks 2026 · Team DweepLakhsa
+**Live, no login:** https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/ · **Telegram:** [@DhoopSubahBot](https://t.me/DhoopSubahBot) · **Video (under 3 min):** [ADD LINK] · Winter Hacks 2026 · Team DweepLakhsa
 
-![signature screen: the morning strip](docs/img/hero.png) `[ADD SCREENSHOT]`
+![Dhoop's answer for 164/96: wait for the sun, walk after 8:00 at 12.7 °C, with the morning's hourly temperatures](docs/img/hero.png)
 
 ## Judge this in 90 seconds
-1. Open https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/ and tap **Try it now**.
-2. Tap **164/96 (high)**. Hear the Hindi voice, and watch the morning strip move his walk to the first warm hour (today's real forecast).
-3. Tap **186/104 (very high)**. A real AWS Step Functions run asks for a re-check, alerts the family phone and waits until you tap **मैंने कॉल कर लिया**.
-4. Open **How AWS powers this** to see each call: model ID, latency, and the rule that decided.
+1. Open the [live page](https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/) and tap **164/96**. Hear the Hindi answer, and see the walk move to the first warm hour of today's real forecast.
+2. Tap **186/104**. A real AWS Step Functions run rests, asks for a re-check and alerts the son's phone. Tap **मैंने कॉल कर लिया** to close it.
+3. Try **BP मशीन की फ़ोटो लें** with any photo of a BP screen. Amazon Bedrock reads it. If it isn't sure, it asks again.
+4. Scroll to **For judges** to see each AWS call from your check: model, rule and time taken.
 
-## Criteria map
-| Criterion | Evidence |
+| Criterion | Where to look |
 |---|---|
-| Idea & impact | A 60-plus man in Bihar at 5:50 AM in a cold wave; cited winter-BP and cold-mortality figures; real elders' mornings, Fri–Sun (live tiles on the page) |
-| Built on AWS | Bedrock reads, Polly speaks, Step Functions escalates, EventBridge wakes, DynamoDB remembers, CloudWatch records; consoles at video 2:00–2:25 |
-| Design & usability | Zero-login demo, phone-first, Hindi voice and toggle, morning strip as the signature visual |
-| Execution | 126 unit and flow tests + 10 Playwright on the live URL , one-command IaC deploy, real Step Functions demo, labelled fallbacks |
-| Demo video | [ADD LINK] |
+| Idea and impact | One person, one winter moment; cited figures that match his temperatures; every rule reviewed by a medical student |
+| Built on AWS | Bedrock does what plain OCR can't (191 vs 53 of 192 hard screens); Step Functions and EventBridge keep the promise when things break |
+| Design and usability | No login, Hindi first, the photo button on the first phone screen, one answer and one next action |
+| Execution | 173 tests, browser tests on the live URL, and failures we caused on purpose in live AWS |
+| Demo video | [ADD LINK] · [script](docs/demo-script.md) |
 
 ## The problem
-**Who:** a 60-plus man in Bihar with high BP, at 5:50 AM in a 7 °C cold wave, tying his shoes for the walk he has taken every morning for 20 years.
+A man over 60 in Bihar with high BP ties his shoes at 5:50 AM for the walk he takes every morning. It is 7 to 10 °C outside.
 
-- In North India, systolic BP was **9 mmHg higher in winter than in summer** (978 adults; hypertension prevalence 23.7% vs 10.1%) ([Goyal et al., Indian Heart J 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6034019)).
-- In India, about **197,000 deaths** from stroke, heart disease and respiratory disease at ages 30–69 in 2015 were attributable to **moderately cold** temperature ([Fu et al., PLOS Medicine 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6057641)).
-- BP apps store numbers, need a Bluetooth machine and assume English. None answers his one question, *is it safe to step into this cold right now?*, out loud in Hindi.
+- **Cold raises his BP.** In 978 adults measured in all four seasons in Ludhiana, systolic BP averaged **9 mmHg higher in winter** than in summer ([Goyal 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6034019)). In 8,801 people over 65 in France it was 8 mmHg higher on the coldest days than on the warmest ([Alpérovitch 2009](https://pubmed.ncbi.nlm.nih.gov/19139327/)).
+- **Mornings this cold carry risk, most of all for the old.** In India in 2015, **47,800 deaths** were attributable to temperatures of 0.4–13.8 °C, and **29,600 of them were people aged 70 or over** ([Fu 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6057641), Table 2).
+- **His BP machine shows three numbers and no answer.** BP apps store numbers, usually in English. None tells him, out loud in Hindi, whether to step out into this cold.
 
-What the elders who used it said: [ADD: word-for-word quotes, with permission, Sun 20 Dec]
+We don't claim that a later walk prevents illness; nobody has measured that. Dhoop makes the careful choice the easy one.
 
-## What it does: the loop
-- **Wake:** EventBridge Scheduler sends "BP check kar lijiye 🙏" 15 min before his usual walk.
-- **Measure:** he sends a photo of the BP screen (or a Hindi voice note about how he feels: Transcribe hears it, and he confirms any warning symptom by button). Bedrock reads systolic, diastolic and pulse as JSON with a confidence; if unsure, it asks for a retake. Nothing is guessed.
-- **Decide:** plain code, not AI. ISH 2020 bands + warning symptoms + today's hourly temperature + his own normal → 🟢 walk now / 🟡 wait for the sun until HH:00 / 🔴 rest and re-measure / 🚨 call 112. See [docs/rules.md](docs/rules.md).
-- **Act:** a Hindi voice reply (Polly, Kajal) and a colour card.
-- **Verify:** 🔴 → re-check in 15 min → still red, or no photo → family alerted, re-alerted every 15 min until someone taps "Maine call kar liya".
+## What it does
+| | |
+|---|---|
+| **Remind** | A message and voice note 15 minutes before his usual walk |
+| **Read** | He sends a photo. Bedrock returns systolic, diastolic and pulse. It reads every photo twice; both must match, or it asks again |
+| **Decide** | Fixed rules, not AI: BP bands, warning signs, his usual BP and the hourly forecast ([docs/rules.md](docs/rules.md)) |
+| **Speak** | A Hindi voice note: 🟢 walk now · 🟡 wait for the sun · 🔴 rest and re-check · 🚨 call 112 |
+| **Follow up** | Still high, or no reply → family alerted every 15 minutes, up to 4 times, until someone taps "I called". If nobody does, he is told to call someone himself |
 
 ### Silence is the alarm
-A dizzy 75-year-old can't read a card or type. Dhoop never needs him to be well enough to use it:
-- **🆘 button, always on screen.** One tap, nothing to read: Dhoop says "बैठ जाइए, मैं परिवार को बता रही हूँ" and alerts family now.
-- **On the walk.** He can't measure BP outdoors, so the walk is watched instead: "लौटकर 🏠 लौट आया दबाइए; रास्ते में चक्कर, सीने में दर्द या साँस फूले तो रुकिए, बैठिए, 🆘 दबाइए." Not back by his walk length + 20 min → "क्या आप ठीक हैं?" → no answer in 10 min → his son: "पापा 9 बजे वॉक पर गए थे और अब तक लौटकर नहीं बताया."
-- **Missed morning.** 45 min after his usual walk time with no reading today → "क्या आप ठीक हैं?" → silence → family.
-- **A heard symptom.** A voice note (or typed text) with "सीने में दर्द" or "चक्कर" asks him to confirm by button; only an explicit "नहीं" cancels. No answer in 3 min → family. Chest pain, breathlessness, cold sweat or vomiting → "call 112"; dizziness or fever alone → "sit down, no walk" and family is told (thresholds reviewed by a medical student, see `docs/rules.md`).
+A dizzy 75-year-old can't read a card. So every question Dhoop asks has a timer, and silence alerts his family: a missed morning check, not coming back from the walk, or a symptom he mentioned and didn't confirm. A 🆘 button is always on screen. If he was only quiet and then replies, the reminders stop.
 
-- **No crying wolf.** If family is being reminded only because he went quiet, any reply from him (a message, a photo, "मैं ठीक हूँ") ends the reminders and tells them "उन्होंने जवाब दे दिया". Red BP, 🆘 and symptom alerts keep repeating until a family member taps "मैंने कॉल कर लिया". (Our medical reviewer's condition for trusting it: "as long as it avoids alert fatigue".)
+**It failed for real, so we rebuilt it.** On 18 Dec at 06:45, Telegram timed out while asking someone "are you OK?" after a missed check-in. The follow-up died and nobody was told. We fixed that and six related gaps, then broke it on purpose on live AWS:
 
-Each of these is a Step Functions `waitForTaskToken` state whose **timeout** is the alarm. **Honest limit:** this is not fall detection. In the worst case (he collapses right after a normal reading) family hears within his walk length + 30 min, or 45 min + 10 min after a missed check-in.
+| What we broke | What happened |
+|---|---|
+| A run that crashes | EventBridge saw the dead run and restarted it as a family alert, sent **6 seconds** after the crash |
+| An elder Telegram can't reach | Four tries, then "unreachable" counted as silence: family alert after **47 seconds** |
+
+Details: [docs/safety-audit.md](docs/safety-audit.md). **Limits:** this is not fall detection, and it needs a linked family member and a working phone.
+
+## Does Bedrock earn its place?
+We drew BP screens with tilt, glare, blur, darkness, distance and noise, and gave the same 64 to each reader.
+
+| Reader | All three numbers exact | Wrong but confident | Asked again |
+|---|---|---|---|
+| **Dhoop** (Qwen3-VL on Bedrock, read twice) | 64/64 | 0 | 0 |
+| Nova Lite on Bedrock, alone | 59/64 | 2 | 3 |
+| Nova Pro on Bedrock, alone | 58/64 | 6 | 0 |
+| Amazon Rekognition (plain OCR), alone | 16/64 | 0 | 48 |
+
+**Over all three rounds, 192 screens: Dhoop read 191 exactly, got 0 wrong, and asked again 1 time. Plain OCR read 53.**
+
+The rounds changed the product, so here is what each one taught us:
+1. A blurred 151/105 came back as a confident "105/80": the top row was lost. Now it needs three numbers, or it asks again.
+2. Nova read 7 as 1 (177 became 117, "walk now"). We tried five vision models on the hardest screens and moved to Qwen3-VL on Bedrock.
+3. Qwen once read 110 as 100. Now every photo is read twice at the same moment, and both readings must match. The totals above are for this final version.
+
+These are drawings, not photos. On our 2 **real** photos Dhoop read 2 exactly and plain OCR read 0; two is too few to prove accuracy. Data, code and every misread: [eval/](eval/).
 
 ## Where AWS fits
-| Service | Its job in the story | In the video | In the code |
-|---|---|---|---|
-| Amazon Bedrock (Nova Lite → Nova Pro) | reads the BP machine | [ADD time] | `backend/dhoop/reader.py` |
-| Amazon Rekognition | fallback reader: acts only if it finds all three numbers, otherwise asks him to type them | | `reader.py` |
-| Amazon Transcribe (hi-IN) | hears a Hindi voice note for warning symptoms (he confirms by button) | | `backend/dhoop/symptoms.py` |
-| AWS Lambda | decides (rules R1–R6) | | `backend/dhoop/decide.py` |
-| Amazon Polly (Kajal, hi-IN) | speaks Hindi | | `backend/dhoop/voice.py` |
-| AWS Step Functions | re-checks and escalates until a human confirms | | `infra/followup.asl.json` |
-| Amazon EventBridge Scheduler | wakes him before his walk | | `backend/dhoop/bot.py` |
-| Amazon DynamoDB | remembers his normal BP and pending tokens | | `backend/dhoop/store.py` |
-| Amazon S3 | holds photos for 7 days | | `infra/template.yaml` |
-| API Gateway, SSM, CloudWatch, SAM | receive, keep secrets, record, deploy | | `infra/template.yaml` |
+| Service | Its job | Code |
+|---|---|---|
+| **Amazon Bedrock** (Qwen3-VL; Nova Lite if it is down) | reads the BP screen, twice | `backend/dhoop/reader.py` |
+| **Amazon Polly** (Kajal) | speaks Hindi | `voice.py` |
+| **AWS Step Functions** | waits for a person, re-checks, alerts family | `infra/followup.asl.json` |
+| **Amazon EventBridge** | sends the morning reminder, notices a missed check-in, restarts a run that dies | `bot.py`, `flow.py` |
+| **AWS Lambda** | applies the rules | `decide.py` |
+| **Amazon DynamoDB** | remembers readings and who is waiting on whom | `store.py` |
+| **Amazon Transcribe** | hears a Hindi voice note for warning signs, which he confirms by button | `symptoms.py` |
+| **Amazon Rekognition** | last-resort reader | `reader.py` |
+| S3, API Gateway, SSM, CloudWatch | photos (deleted after 7 days), web access, secrets, decision log | `infra/template.yaml` |
 
-Architecture, decisions and rejected alternatives: [ARCHITECTURE.md](ARCHITECTURE.md). Region: ap-southeast-2 (the account's organisation policy denies other regions).
+**About 1 US cent per elder per morning, mostly the voice** ([docs/cost.md](docs/cost.md)). Design choices and what we rejected: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## What's real, what's simulated
 | Part | Status |
 |---|---|
-| Weather | Real: today's hourly forecast (Open-Meteo) |
-| Decision, voice, escalation | Real: the same AWS code for the bot and the judge page |
-| Judge-page clock | Simulated: 6:00 AM, and 20 s instead of 15 min (labelled) |
-| Judge-page sample readings | Sample numbers (labelled); real team photos [ADD when taken] |
-| Elders' mornings | Real: [ADD METRIC] elders, [ADD METRIC] mornings, Fri 18 – Sun 20 Dec, with consent |
-| Reading accuracy | [ADD METRIC] exact on [ADD METRIC] real photos (see eval/) |
+| Photo reading, rules, Hindi voice, Step Functions runs | Real, and the same code for the website and the bot |
+| Weather | Real: Open-Meteo's hourly forecast for today |
+| Website clock and waits | Simulated: 6:00 AM, and 20 seconds instead of 15 minutes (labelled) |
+| Sample readings, the son's phone on the website | Samples and a mock-up showing the real alert text (labelled) |
+| Real mornings | **None yet.** The pilot with our own fathers and grandfathers is starting. Only people who join by a one-time team link will be counted, live on the page |
+| Medical review | One recorded call with a 4th-year MBBS student. Informal; not clinical validation |
 
-## Engineering
-131 tests (`python -m pytest`) + 10 Playwright tests on the live URL at 360 and 1280 px (`npx playwright test`) · IaC: `scripts/deploy.sh` (SAM via CloudFormation) · least-privilege IAM per function · cost: [docs/cost.md](docs/cost.md) · teardown: [TEARDOWN.md](TEARDOWN.md) · build log: [PROGRESS.md](PROGRESS.md)
+## Run it
+```bash
+pip install boto3 pytest moto pyyaml && python -m pytest tests/unit     # 173 tests, no AWS needed
+bash scripts/deploy.sh                                                  # one command, AWS SAM
+npm install && npx playwright test                                      # browser tests on the live URL
+```
+Least-privilege IAM per function · [teardown](TEARDOWN.md) · [build log](PROGRESS.md) · [credits](THIRD_PARTY.md)
 
 ## Built with
-**AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team; skills: hackathon-playbook, impeccable [ADD others used]. The Hindi voice in the product is Amazon Polly. **Video:** narration is an AI voice (Amazon Polly, Kajal en-IN), disclosed on the closing frame; the Hindi answers are Dhoop's own Polly output. The cut is built by `tools/film/cut.py` (script `docs/demo-script.md`, subtitles `docs/demo-subtitles.srt`); time cut from recordings is labelled on screen, nothing is sped up.
-**Third-party:** see [THIRD_PARTY.md](THIRD_PARTY.md).
+**AI tools:** Claude Code (Claude Opus 5.5) wrote most of the code with the team, using the hackathon-playbook and impeccable skills. The video's narration is an AI voice (Amazon Polly), disclosed on screen. Bedrock, Polly, Transcribe and Rekognition run inside the product.
 
 ## Team
-[ADD names, roles]: see [CONTRIBUTIONS.md](CONTRIBUTIONS.md)
+[ADD NAMES] · [who built what](CONTRIBUTIONS.md)
 
-> धूप डॉक्टर नहीं है। Dhoop is not a doctor and never gives medicine advice. Chest pain, breathlessness or one-sided weakness: call 112.
+> धूप डॉक्टर नहीं है। Dhoop is not a doctor and never talks about medicine. Chest pain, breathlessness or weakness on one side: call 112.

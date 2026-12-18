@@ -160,7 +160,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--stock);col
     <div class="track"><i style="--w:24%;--d:.9s;--at:var(--b1)"></i><span style="left:0">asked</span><span style="left:20%">run died at 12 s</span></div><div class="end">silence<small>nobody was told</small></div></div>
   <div class="run ok in" style="top:400px;--at:var(--b2)"><div><b>Test: the run crashes</b><small>EventBridge sees the dead run and restarts it as a family alert</small></div>
     <div class="track"><i style="--w:100%;--d:.8s;--at:var(--b2)"></i><span style="left:0">crash</span><span style="right:0">alert sent</span></div><div class="end"><span class="num">6 s</span><small>to the family alert</small></div></div>
-  <div class="run ok in" style="top:610px;--at:var(--b3)"><div><b>Test: Telegram can't reach him</b><small>Four tries, then "unreachable" counts as silence</small></div>
+  <div class="run ok in" style="top:610px;--at:var(--b3)"><div><b>Test: he can't be reached</b><small>Telegram refuses 4 times; that counts as silence</small></div>
     <div class="track"><i style="--w:100%;--d:1.6s;--at:var(--b3)"></i><span style="left:0">4 tries</span><span style="right:0">alert sent</span></div><div class="end"><span class="num">47 s</span><small>to the family alert</small></div></div>
   <p class="note in" style="--at:var(--b3)">Both tests ran on live AWS, 18 Dec, 4:57 PM, with a throwaway test profile. Bars are not to one scale.</p>
 </section>
@@ -176,7 +176,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--stock);col
   <h2 class="hand in" style="--at:.1s">What is real so far</h2>
   <div class="grid" id="tally-grid"></div>
   <div class="compare" id="tally-compare"></div>
-  <p class="honest in" style="--at:var(--honestAt)">The temperature gain is today's forecast for one morning, not a measured health outcome. Pilot: our own fathers and grandfathers, with consent, from 18 Dec.</p>
+  <p class="honest in" style="--at:var(--honestAt)">The temperature gain is one morning's forecast for Patna, not a health outcome. The 192 test screens are drawn, not photos. Pilot with our own fathers and grandfathers: starting now.</p>
 </section>
 
 <section class="scene" id="close">
@@ -218,8 +218,8 @@ if (S.name === "arch") {
   // nodes: [id, x, y, title, sub, class, cue]
   const N = [
     ["photo", 110, 230, "Photo of the BP machine", "Telegram or the website", "ext", "a0"],
-    ["bedrock", 500, 230, "Amazon Bedrock", "Nova Lite reads the screen", "ai", "a1"],
-    ["rek", 500, 412, "Amazon Rekognition", "backup reader: needs all 3 numbers", "ai side", "a2"],
+    ["bedrock", 500, 230, "Amazon Bedrock", "Qwen3-VL reads the screen", "ai", "a1"],
+    ["rek", 500, 412, "Backup readers", "Nova Lite, Rekognition: if it is down", "ai side", "a2"],
     ["lambda", 890, 230, "AWS Lambda", "fixed rules decide (R1–R6)", "rules", "a3"],
     ["meteo", 890, 412, "Open-Meteo", "hourly forecast (not AWS)", "ext side", "a4"],
     ["polly", 1280, 230, "Amazon Polly", "speaks the answer in Hindi", "", "a5"],
@@ -274,8 +274,8 @@ if (S.name === "tally") {
   const T = [
     [D.photos_exact, `/ ${D.photos_total}`, "real BP photos read exactly", "Amazon Bedrock, team members' machines", "t1", 0, ""],
     [D.tests, "", "automated tests passing", "unit tests + a browser journey on the live URL", "t2", 0, ""],
-    [D.gain, "°C", "warmer walk, this morning's forecast", `${D.usual.toFixed(1)}° at 6:00 → ${D.walk.toFixed(1)}° after ${D.walkH}:00, Patna`, "t3", 1, "warm"],
-    [D.syn_ok, `/ ${D.syn_n}`, "hard test screens read exactly", `drawn screens: tilt, glare, blur, dark. Plain OCR: ${D.ocr_ok}`, "t4", 0, ""],
+    [D.gain, "°C", "warmer walk, Friday's forecast", `${D.usual.toFixed(1)}° at 6:00 → ${D.walk.toFixed(1)}° after ${D.walkH}:00, Patna`, "t3", 1, "warm"],
+    [D.syn_ok, `/ ${D.syn_n}`, "drawn test screens read exactly", `none wrong, 1 asked again. Plain OCR: ${D.ocr_ok}`, "t4", 0, ""],
   ];
   document.getElementById("tally-grid").innerHTML = T.map(([v, suf, p, s, cue, dec, cls], i) =>
     `<div class="t pop ${cls}" style="--at:${C[cue]}s"><b class="num"><span data-v="${v}" data-dec="${dec}" data-cue="${cue}">0</span><small style="font-size:.45em">${esc(suf)}</small></b><p>${esc(p)}</p><small>${esc(s)}</small></div>`).join("");

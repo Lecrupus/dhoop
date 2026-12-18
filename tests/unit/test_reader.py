@@ -40,20 +40,20 @@ def good(s=142, d=91, p=74, conf=0.95):
 
 
 def test_bedrock_happy_path_logs_model_and_tokens():
-    r = read_bp(JPEG, bedrock=FakeBedrock([good()]), models=["m1"])
+    r = read_bp(JPEG, bedrock=FakeBedrock([good()]), models=["m1"], reads=1)
     assert r.ok and (r.systolic, r.diastolic, r.pulse) == (142, 91, 74)
     assert r.path == "bedrock" and r.model_id == "m1"
     assert r.attempts[0]["input_tokens"] == 1500
 
 
 def test_json_wrapped_in_prose_is_accepted():
-    r = read_bp(JPEG, bedrock=FakeBedrock(["Sure! ```json\n" + good() + "\n```"]), models=["m1"])
+    r = read_bp(JPEG, bedrock=FakeBedrock(["Sure! ```json\n" + good() + "\n```"]), models=["m1"], reads=1)
     assert r.ok
 
 
 def test_bad_json_retries_once_then_next_model():
     fb = FakeBedrock(["nope", "{bad", good(150, 95, 80)])
-    r = read_bp(JPEG, bedrock=fb, models=["m1", "m2"])
+    r = read_bp(JPEG, bedrock=fb, models=["m1", "m2"], reads=1)
     assert fb.calls == ["m1", "m1", "m2"] and r.ok and r.model_id == "m2"
 
 
@@ -67,7 +67,7 @@ def test_service_error_skips_to_rekognition():
 
 
 def test_low_confidence_is_not_acted_on():
-    r = read_bp(JPEG, bedrock=FakeBedrock([good(conf=0.5)]), models=["m1"])
+    r = read_bp(JPEG, bedrock=FakeBedrock([good(conf=0.5)]), models=["m1"], reads=1)
     assert not r.ok and r.problem == "low_confidence"
 
 
@@ -75,7 +75,7 @@ def test_blurry_photo_asks_for_retake_without_trying_other_models():
     blurry = json.dumps({"is_bp_monitor": True, "systolic": None, "diastolic": None, "pulse": None,
                          "confidence": 0.2, "problem": "blurry"})
     fb = FakeBedrock([blurry])
-    r = read_bp(JPEG, bedrock=fb, models=["m1", "m2"])
+    r = read_bp(JPEG, bedrock=fb, models=["m1", "m2"], reads=1)
     assert not r.ok and r.problem == "blurry" and fb.calls == ["m1"]
     assert "धुंधली" in retake_message(r.problem)
 
@@ -131,7 +131,7 @@ def test_irregular_heartbeat_icon_is_read_but_never_fails_the_reading(icon, expe
     data = json.loads(good())
     if icon != "absent":
         data["irregular_heartbeat_icon"] = icon
-    r = read_bp(JPEG, bedrock=FakeBedrock([json.dumps(data)]), models=["m1"])
+    r = read_bp(JPEG, bedrock=FakeBedrock([json.dumps(data)]), models=["m1"], reads=1)
     assert r.ok and r.irregular_beat is expect
 
 
@@ -175,10 +175,30 @@ def test_a_weaker_reader_never_guesses_when_the_main_one_cannot_read_it():
     unsure = {**GOOD, "systolic": None, "confidence": 0.3}
     br = _Models(main=unsure, backup=GOOD)
     r = read_bp(b"x", bedrock=br, models=["main", "backup"])
-    assert not r.ok and br.asked == ["main"]
+    assert not r.ok and set(br.asked) == {"main"}
 
 
 def test_the_backup_reads_only_when_the_main_model_is_down():
     br = _Models(main=RuntimeError("throttled"), backup=GOOD)
     r = read_bp(b"x", bedrock=br, models=["main", "backup"])
-    assert r.ok and r.model_id == "backup" and br.asked == ["main", "backup"]
+    assert r.ok and r.model_id == "backup" and set(br.asked) == {"main", "backup"}
+
+
+class _Sequence:
+    """One model whose answers change from call to call."""
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def converse(self, **kw):
+        return {"output": {"message": {"content": [{"text": json.dumps(self.answers.pop())}]}}, "usage": {}}
+
+
+def test_two_different_readings_of_one_photo_mean_ask_again():
+    r = read_bp(b"x", bedrock=_Sequence({**GOOD, "systolic": 141, "diastolic": 110}, {**GOOD, "systolic": 141, "diastolic": 100}),
+                models=["main"])
+    assert not r.ok and r.problem == "readings_differ" and r.systolic is None
+
+
+def test_two_matching_readings_are_trusted_at_the_lower_confidence():
+    r = read_bp(b"x", bedrock=_Sequence(GOOD, {**GOOD, "confidence": 0.85}), models=["main"])
+    assert r.ok and (r.systolic, r.diastolic, r.pulse) == (117, 62, 64) and r.confidence == 0.85

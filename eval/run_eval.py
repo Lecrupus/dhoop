@@ -6,7 +6,7 @@
     python eval/run_eval.py --set final      # drawn after every change; the published result
 
 Readers: each Bedrock model alone, Rekognition alone (the "no generative AI" baseline), and
-"dhoop": the exact chain the product runs (Qwen3-VL; Nova Lite, then Rekognition, only if it is down).
+"dhoop": the exact chain the product runs (Qwen3-VL read twice, both must match; Nova Lite, then Rekognition, only if it is down).
 """
 from __future__ import annotations
 
@@ -49,6 +49,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="qwen.qwen3-vl-235b-a22b,amazon.nova-lite-v1:0,amazon.nova-pro-v1:0")
     ap.add_argument("--set", choices=("synthetic", "holdout", "final"))
+    ap.add_argument("--product-only", action="store_true", help="re-run only the full product chain, keep the other rows")
     args = ap.parse_args()
     kind, folder, prefix = ("synthetic screens (drawn by eval/make_synthetic.py, not photos)", args.set, args.set + "_") \
         if args.set else ("real photos", "photos", "")
@@ -66,7 +67,7 @@ def main():
             lab, (name, models, br, rk) = job
             img = (HERE / folder / lab["file"]).read_bytes()
             truth = {f: int(lab[f]) if lab.get(f) else None for f in FIELDS}
-            r = read_bp(img, bedrock=br, rekognition=rk, models=models)
+            r = read_bp(img, bedrock=br, rekognition=rk, models=models, reads=2 if name.startswith("dhoop") else 1)
             got = {f: getattr(r, f) for f in FIELDS}
             errs = [a["error"] for a in r.attempts if a.get("error") and not a["error"].startswith("schema")]
             if errs:      # throttling or an outage is not a misread
@@ -77,7 +78,13 @@ def main():
                          "exact": r.ok and all(got[f] == truth[f] for f in FIELDS if truth[f] is not None)}
 
     with ThreadPoolExecutor(10) as ex:
-        rows = list(ex.map(one, [(lab, v) for v in variants for lab in labels]))
+        run = [v for v in variants if not args.product_only or v[0].startswith("dhoop")]
+        rows = list(ex.map(one, [(lab, v) for v in run for lab in labels]))
+    if args.product_only:
+        fix = lambda k, v: v == "True" if k in ("ok", "exact") else int(v) if v and k.startswith(("true_", "read_")) and k != "read_by" else v
+        old = [{k: fix(k, v) for k, v in r.items()} for r in csv.DictReader(open(HERE / f"{prefix}results.csv", encoding="utf-8"))]
+        rows = [r for r in old if not r["reader"].startswith("dhoop")] + rows
+        variants = [v for v in variants if any(r["reader"] == v[0] for r in rows)]
     with open(HERE / f"{prefix}results.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader(); w.writerows(rows)

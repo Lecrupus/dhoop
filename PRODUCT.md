@@ -26,7 +26,7 @@ Not a BP logger. It answers one question, "is it safe to step into this cold rig
 - Stack: vanilla HTML/CSS/JS in `web/`, no build step, served by Lambda behind API Gateway (ap-southeast-2).
 - Decision levels: green (walk), yellow (wait for the sun), red (rest, re-check), emergency (112), unreadable (send a new photo). Rule IDs and wording come from the backend.
 - Safety: never medical advice; weather suitability is not medical clearance; the family's tap means someone says they called, not that a concern is resolved.
-- Readers: Amazon Bedrock (Nova Lite → Nova Pro), Rekognition fallback (needs all three numbers). Voice: Polly Kajal (hi-IN).
+- Readers: Amazon Bedrock (Qwen3-VL, read twice, both must match; Nova Lite backup), Rekognition last. Voice: Polly Kajal (hi-IN).
 
 ## Brand Commitments
 - Name: Dhoop / धूप. Bot: @DhoopSubahBot. Team: DweepLakhsa.
@@ -37,7 +37,7 @@ Not a BP logger. It answers one question, "is it safe to step into this cold rig
 - Real BP photo from a team member's father (consent to appear): 147/106/92, read exactly by Bedrock. `eval/photos/` (git-ignored).
 - Expert review: recorded call with a 4th-year MBBS student, 17 Dec (`docs/user-research.md`), quotes word for word.
 - Cited figures in README (Goyal et al. 2018; Fu et al. 2018).
-- 126 automated tests. Real mornings start Fri 18 Dec: until then, metrics are zero and must show an honest pre-pilot state. No testimonials, user counts or outcomes may be invented.
+- 173 automated tests. No real pilot morning recorded yet: until then, metrics are zero and must show an honest pre-pilot state. No testimonials, user counts or outcomes may be invented.
 
 ## Product Principles
 1. One answer, one next action. The elder should never have to interpret a chart to know what to do.

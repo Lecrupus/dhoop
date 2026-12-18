@@ -4,7 +4,7 @@ the narration, the burned-in captions, the .srt subtitles and docs/demo-script.m
     python tools/film/cut.py      # -> clips/dhoop-demo.mp4, clips/dhoop-demo.srt, docs/demo-script.md
 
 Inputs (git-ignored, recorded by tools/film/*): clips/W1-site-photo.mp4, clips/W2-site-escalate.mp4,
-clips/TG1-photo-to-voice.webm, clips/A9*.webm, eval/photos/real-02.jpg. Needs node + playwright,
+clips/TG1-photo-to-voice.webm, clips/stills/*.png (cropped AWS console), eval/photos/real-02.jpg. Needs node + playwright,
 a full ffmpeg (clips/.ffpath, from imageio-ffmpeg), AWS credentials for Polly (ap-southeast-2), qrcode.
 
 Narration is Amazon Polly (Kajal, en-IN, neural): an AI voice, disclosed on the closing frame and in
@@ -29,7 +29,20 @@ RD, DEC = W1["reading"], W1["decision"]
 USUAL, WALK_H, WALK_T = FC[6], DEC["walk_after_hour"], DEC["temp_at_walk_c"]
 GAIN = round(WALK_T - USUAL, 1)
 DATE = W1["now"][:10]                       # the forecast's own date
-UNIT_TESTS = 131                            # tests/unit, `python -m pytest -q` (18 Dec)
+UNIT_TESTS = 173                            # tests/unit, `python -m pytest -q` (18 Dec)
+
+
+def bench(name, reader):
+    """Exact readings and confident misreads for one reader, straight from the benchmark's CSV."""
+    import csv
+    rows = [r for r in csv.DictReader(open(ROOT / f"eval/{name}_results.csv", encoding="utf-8")) if r["reader"].startswith(reader)]
+    return sum(r["exact"] == "True" for r in rows), len(rows), sum(r["ok"] == "True" and r["exact"] != "True" for r in rows)
+
+
+SETS = ("synthetic", "holdout", "final")      # all three rounds, so nothing is picked
+SYN_OK, SYN_N, SYN_WRONG = (sum(x) for x in zip(*(bench(n, "dhoop") for n in SETS)))
+OCR_OK = sum(bench(n, "rekognition")[0] for n in SETS)
+assert SYN_WRONG == 0      # the narration says so
 
 
 def spoken(x):
@@ -81,59 +94,67 @@ EDIT = [
             "Your BP is 147 over 106. That's high. Let the sun come up.")]),
 
   dict(id="website", beat="The same check on the website", kind="site", src="W1-site-photo.mp4",
-       parts=[(3.0, 12.2), (22.6, 33.4)],
+       parts=[(3.2, 7.6), (10.6, 14.6), (25.4, 35.2)],
        criterion="Design & Usability: answer first, numbers he can fix, an honest forecast",
        screen="Live site: photo upload → readings fill (147/106/92) → answer with postmark → morning strip (usual 6:00 vs walk after 8:00)",
-       chips=[(9.2, 11.6, "Cut: 10 s (voice playing, scrolling)")],
+       chips=[(4.4, 6.4, "Cut: 3 s of reading"), (8.4, 10.6, "Cut: 11 s (voice playing, scrolling)")],
        say=[(0.3, "The same check works on our website, with no login."),
             (0, "The numbers land in three boxes he can correct, and the answer gets its postmark."),
-            (9.4, f"The morning strip shows why: {spoken(USUAL)} degrees at six, {spoken(WALK_T)} after {spoken(WALK_H)}."),
+            (8.9, f"The morning strip shows why: {spoken(USUAL)} degrees at six, {spoken(WALK_T)} after {spoken(WALK_H)}."),
             (0, "Warmer is not a medical all-clear, so it still says: go only if you feel completely fine.")]),
 
   dict(id="family", beat="Family alerts: a real Step Functions run", kind="site", src="W2-site-escalate.mp4",
-       parts=[(3.0, 16.6), (26.9, 46.6)],
+       parts=[(3.0, 15.6), (28.6, 47.6)],
        criterion="Built on AWS + Idea & Impact: the loop closes on a person, honestly worded",
        screen="Live site: 186/104 → red → timeline (Step Functions) → re-check 184/102 → son's phone mock-up → 'मैंने कॉल कर लिया' → run finished",
-       chips=[(13.6, 16.6, "Cut: 10 s of the demo rest (demo 20 s, real 15 min)")],
+       chips=[(12.6, 15.8, "Cut: 13 s of the demo rest (demo 20 s, real 15 min)")],
        say=[(0.3, "When the numbers are dangerous, Papa isn't left alone with them."),
             (0, "One eighty-six over one-oh-four: no walk. Step Functions starts a real run, and waits."),
             (0, "In real life he rests fifteen minutes; here, twenty seconds. Then it asks him to measure again."),
             (0, "Still one eighty-four. So his son is alerted, again and again, up to four times, until someone taps: I called."),
             (0, "That tap only means someone says they called. If nobody answers, Papa is told to call someone himself, or one-one-two.")]),
 
+  dict(id="broke", beat="It failed for real, so we broke it on purpose", kind="scene", fit=0.4,
+       criterion="Execution: a real failure found, fixed and proven on live AWS",
+       screen="Three runs: real failure 18 Dec 6:45 AM (silence) → test crash (alert in 6 s) → unreachable elder (alert in 47 s)",
+       cues=dict(b1="L0+0.6", b2="L2", b3="L2+4.2"),
+       say=[(0.3, "On Friday morning it failed for real. Telegram timed out, and a missed check-in died in silence."),
+            (0, "So we rebuilt it, then broke it on purpose, on live AWS."),
+            (0, "A crashed run: family alert sent in six seconds. An elder Telegram couldn't reach: forty-seven. Silence is the alarm.")]),
+
   dict(id="arch", beat="How AWS fits", kind="scene", fit=0.5,
        criterion="Built on AWS: each service is a verb in the story",
        screen="Animated data flow: photo → Bedrock (Rekognition backup) → Lambda rules + Open-Meteo → Polly; branch: Step Functions, EventBridge, DynamoDB",
-       cues=dict(a0="L0", a1="L0+1.2", a2="L0+2.6", a3="L1", a4="L1+1.6", a5="L1+3.4", a6="L2", a7="L2+1.8", a8="L2+3.6", motto="L3"),
-       say=[(0.3, "The photo goes to Amazon Bedrock, with Rekognition as a backup."),
-            (0, "Lambda checks fixed rules against the Open-Meteo forecast, and Polly speaks the answer in Hindi."),
-            (0, "Step Functions runs the follow-ups, EventBridge the morning reminder, and DynamoDB keeps every reading."),
+       cues=dict(a0="L0", a1="L0+1", a2="L0+2.4", a3="L1", a4="L1+1.6", a5="L1+3.2", a6="L2", a7="L2+1.7", a8="L2+4.4", motto="L3"),
+       say=[(0.3, "On Amazon Bedrock we tested five vision models, and kept the best."),
+            (0, "Lambda checks fixed rules against the hourly forecast, and Polly speaks the answer in Hindi."),
+            (0, "Step Functions runs the follow-ups. EventBridge sends reminders, and restarts any run that dies. DynamoDB keeps every reading."),
             (0, "AI reads. Rules decide. People stay in the loop.")]),
 
   dict(id="medical", beat="Medical feedback → changes", kind="scene", fit=0.5,
        criterion="Idea & Impact: real expert evidence and what changed because of it",
        screen="Five feedback cards: quote → risk → change (dizziness, pulse, 3-minute window, alert fatigue, OCR)",
-       cues=dict(m1="L0+1.2", m2="L1", m3="L1+2.2", m4="L2", m5="L2+2.2", noteAt="L2+2.6"),
-       say=[(0.3, "A fourth-year medical student reviewed our thresholds on a recorded call."),
-            (0, "Dizziness alone now means: sit down and tell the family. A cold sweat means one-one-two."),
-            (0, "A resting pulse over a hundred means wait. And when Papa replies, the alerts stop.")]),
+       cues=dict(m1="L0+1", m2="L0+2.2", m3="L1", m4="L1+1.6", m5="L1+3", noteAt="L1+3.4"),
+       say=[(0.3, "A fourth-year medical student reviewed our rules on a recorded call, and five things changed."),
+            (0, "Dizziness alone now means: sit down, and tell the family. And when Papa replies, the silence alerts stop.")]),
 
   dict(id="proof", beat="It really runs: AWS consoles", kind="console",
-       parts=[("A9a-stepfunctions-graph.webm", 0.0, 5.4), ("A9b-cloudwatch-decisions.webm", 2.0, 7.4), ("A9c-dynamodb-reading.webm", 6.0, 11.4)],
+       parts=[("sfn-events.png", 5.2, (0.0, 0.30, 1.0, 1.0)), ("cw-decisions.png", 5.4, (0.0, 0.06, 1.0, 0.62)), ("ddb-item.png", 5.6, (0.0, 0.0, 0.78, 1.0))],
        criterion="Built on AWS: real consoles, account details cropped",
-       screen="AWS console: Step Functions execution graph → CloudWatch decision log → DynamoDB reading item (ap-southeast-2)",
-       chips=[(0, 16.2, "Real AWS console · account details cropped")],
-       say=[(0.3, "And it really runs. Here is a Step Functions run, state by state, in the AWS console."),
-            (5.6, "Every decision is logged in CloudWatch, with the rule that made it."),
-            (11.0, "And every reading is stored in DynamoDB, with the model that read it.")]),
+       screen="AWS console stills: Step Functions events (four TaskFailed, then AlertFamily) → CloudWatch decision log (bedrock · qwen.qwen3-vl-235b-a22b · 147/106) → DynamoDB item of the same reading",
+       chips=[(0, 10.6, "Real AWS console · stills, slow zoom · account details cropped"), (10.6, 16.2, "Real AWS console · saved Fri 00:02, when Nova Lite was still the reader")],
+       say=[(0.2, "Here is that test in Step Functions: four failures, then the family alert."),
+            (5.3, "In CloudWatch, Papa's photo: read by Bedrock, decided by a rule."),
+            (10.7, "And in DynamoDB, his reading, with the model that read it.")]),
 
   dict(id="tally", beat="What is real so far", kind="scene", fit=0.6,
        criterion="Idea & Impact: honest numbers, the number that changed",
-       screen=f"Count-ups: 2/2 real photos read exactly · {UNIT_TESTS} tests · +{GAIN} °C warmer walk (today's forecast) · 1 medical review",
-       data=lambda: dict(photos_exact=2, photos_total=2, tests=UNIT_TESTS, gain=GAIN, usual=USUAL, walk=WALK_T, walkH=WALK_H, reviews=1),
-       cues=dict(t1="L0", t2="L0+2.4", t3="L1", t4="L1+2.5", honestAt="L1+3"),
-       say=[(0.3, f"So far: two real BP photos, both read exactly, and {UNIT_TESTS} automated tests."),
-            (0, f"On this morning's forecast, the walk is {spoken(GAIN)} degrees warmer: a forecast, not a health result. Real family mornings start today.")]),
+       screen=f"Count-ups: 2/2 real photos read exactly · {UNIT_TESTS} tests · +{GAIN} °C warmer walk (that day's forecast) · {SYN_OK}/{SYN_N} hard drawn screens vs {OCR_OK} for plain OCR",
+       data=lambda: dict(photos_exact=2, photos_total=2, tests=UNIT_TESTS, gain=GAIN, usual=USUAL, walk=WALK_T, walkH=WALK_H, syn_ok=SYN_OK, syn_n=SYN_N, ocr_ok=OCR_OK),
+       cues=dict(t1="L0", t4="L1", t2="L1+4.2", t3="L2", honestAt="L2+2"),
+       say=[(0.3, "So far: two real BP photos, both read exactly."),
+            (0, f"On {SYN_N} drawn test screens, Dhoop read {SYN_OK}, and got none wrong. Plain OCR read {OCR_OK}."),
+            (0, f"And Friday's walk would be {spoken(GAIN)} degrees warmer: a forecast, not a health result.")]),
 
   dict(id="close", beat="Close", kind="scene", fit=2.2, fade_out=1.0,
        criterion="Demo Video: memorable close, links",
@@ -154,6 +175,16 @@ def duration(p):
     m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", subprocess.run([FF, "-i", str(p)], capture_output=True, text=True, errors="replace").stderr)
     return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
 
+def frame_still(src, out):
+    """Fit a console crop on a 16:9 card at 2.5x, so the zoom stays sharp."""
+    import cv2, numpy as np
+    W, H = int(SITE_W * 2.5) // 2 * 2, int(SITE_H * 2.5) // 2 * 2
+    im = cv2.imread(str(src)); k = min(W * .985 / im.shape[1], H * .97 / im.shape[0])
+    im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC)
+    card = np.full((H, W, 3), 250, np.uint8); y, x = (H - im.shape[0]) // 2, (W - im.shape[1]) // 2
+    card[y:y + im.shape[0], x:x + im.shape[1]] = im
+    cv2.imwrite(str(out), card)
+
 def polly(text):
     WORK.mkdir(parents=True, exist_ok=True)
     ssml = f'<speak><prosody rate="96%">{text}</prosody></speak>'
@@ -167,7 +198,7 @@ def polly(text):
 
 SHOW = [("one forty-seven over one-oh-six", "147/106"), ("One eighty-six over one-oh-four", "186/104"), ("one eighty-four", "184"),
         ("one-one-two", "112"), ("over a hundred", "over 100"), ("fifteen minutes", "15 minutes"), ("twenty seconds", "20 seconds"),
-        ("three minutes, not two", "3 minutes, not 2"), ("Dweep Lakhsa", "DweepLakhsa"), (f"{UNIT_TESTS} automated", f"{UNIT_TESTS} automated")]
+        ("in six seconds", "in 6 seconds"), ("forty-seven", "47 seconds"), ("Dweep Lakhsa", "DweepLakhsa"), (f"{UNIT_TESTS} automated", f"{UNIT_TESTS} automated")]
 
 def shown(text):
     for a, b in SHOW:
@@ -221,7 +252,7 @@ def main():
         if s["kind"] in ("site", "phone"):
             s["dur"] = sum(p[1] - p[0] for p in s["parts"])
         elif s["kind"] == "console":
-            s["dur"] = sum(b - a for _, a, b in s["parts"])
+            s["dur"] = sum(p[1] for p in s["parts"])
         else:
             s["dur"] = prev + s.get("fit", 0.4)
         if prev > s["dur"] + 0.05:
@@ -284,9 +315,13 @@ def main():
             fc.append(f"color=c={STOCK}:s=1920x1080:r=30:d={s['dur']:.3f}[bg]")
             fc.append(f"[bg][cl]overlay={(1920 - SITE_W) // 2}:{SITE_Y}:shortest=1,format=rgba[base]")
         elif s["kind"] == "console":
-            for j, (src, a, b) in enumerate(s["parts"]):
-                ins += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", CLIPS / src]
-                fc.append(f"[{j}:v]fps=30,scale={SITE_W}:-2:flags=lanczos,pad={SITE_W}:{SITE_H}:0:(oh-ih)/2:color=0x11141f,setsar=1[p{j}]")
+            for j, (src, d, (x0, y0, x1, y1)) in enumerate(s["parts"]):
+                # a sharp still, zooming slowly from the whole crop to the part being described
+                still = WORK / f"still-{s['id']}-{j}.png"; frame_still(CLIPS / "stills" / src, still)
+                N = int(d * 30); k = f"(1-pow(1-min(on/{int(N * .7)},1),3))"
+                zw = max(x1 - x0, y1 - y0)
+                ins += ["-i", still]
+                fc.append(f"[{j}:v]zoompan=z='1/(1-{1 - zw:.4f}*{k})':x='iw*{x0:.4f}*{k}':y='ih*{y0:.4f}*{k}':d={N}:s={SITE_W}x{SITE_H}:fps=30,setsar=1[p{j}]")
             n = len(s["parts"])
             fc.append(f"{''.join(f'[p{j}]' for j in range(n))}concat=n={n}:v=1:a=0[cl]")
             fc.append(f"color=c={STOCK}:s=1920x1080:r=30:d={s['dur']:.3f}[bg]")
@@ -365,7 +400,7 @@ def write_script(total):
             narr += f" *({mmss(s['t0'] + off)}, Dhoop's own Polly voice)* {hi} ({en})"
         chips = "; ".join(c for _, _, c in s.get("chips", []))
         action = {"scene": "Animated scene (tools/film/scenes.html)", "site": "Live site, headless 1080p", "phone": "Telegram Desktop, tester profile",
-                  "console": "AWS console recordings"}[s["kind"]] + (f". On screen: {chips}" if chips else "")
+                  "console": "AWS console stills, slow zoom"}[s["kind"]] + (f". On screen: {chips}" if chips else "")
         rows.append(f"| {mmss(s['t0'])}–{mmss(s['t0'] + s['dur'])} | {s['screen']} | {action} | {narr} | {s['criterion']} |")
     doc = f"""# Demo script: Dhoop ({mmss(total)})
 
@@ -385,8 +420,9 @@ Rules (CLAUDE.md §10): problem by 0:12, AWS by 0:30, product by 0:50, 15–25 s
 - **Hook and Telegram:** Papa's real reading on his own Omron, shown with his consent (cropped to the machine). On Telegram the photo is pasted into the bot chat on our tester profile and read live by Amazon Bedrock. The walk prompt that follows arrives in seconds because the tester profile uses demo timers, which the messages label.
 - **Website:** the public site, recorded headless at 1080p. The clock is set to 6:00 AM; the forecast is the day's real one. The cursor is drawn so viewers can follow it.
 - **Family loop:** a real AWS Step Functions run started from the site. Its rest is 20 s instead of 15 min, and 10 s of that wait is cut and labelled. The son's phone is a mock-up showing the real alert text.
-- **Consoles:** real recordings of the AWS console in ap-southeast-2, with the account ID cropped out.
-- **Tally:** the temperature gain is a forecast for one morning, not a health outcome. Real family mornings start 18 Dec.
+- **It failed for real:** the 18 Dec, 06:45 IST run is a real `FAILED` execution. The two tests ran on live AWS the same day at 16:57 with a throwaway profile (`docs/safety-audit.md`).
+- **Consoles:** real AWS console screens in ap-southeast-2, shown as stills with a slow zoom; account details are cropped out.
+- **Tally:** the temperature gain is a forecast for one morning, not a health outcome. The drawn screens are synthetic and labelled as such (`eval/README.md`).
 
 ## Still open
 
