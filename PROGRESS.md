@@ -166,3 +166,4 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Fri 18 Dec, late evening IST: a personal BP limit
 - `/limit` in the bot lowers one person's "wait for warmth" line to 150/95 or 140/90 if his doctor said so; never above 160/100. Default unchanged. Why: `docs/rules.md`. 195 unit tests pass. The team lead confirmed the advice came from a doctor (informal; agreed to be quoted by role only; specialty not recorded). Quote added to the README, research log and the video's medical scene.
+- **README scoring table rebuilt** so each criterion links to proof and a video time; new "What people changed" section; an unprovable claim about other BP apps softened. Numbers re-checked against the benchmark CSVs and test lists.

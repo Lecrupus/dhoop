@@ -12,20 +12,22 @@
 3. Try **BP मशीन की फ़ोटो लें** with any photo of a BP screen. Amazon Bedrock reads it. If it isn't sure, it asks again.
 4. Scroll to **For judges** to see each AWS call from your check: model, rule and time taken.
 
-| Criterion | Where to look |
-|---|---|
-| Idea and impact | One person, one winter moment; cited figures that match his temperatures; rules reviewed by a medical student (five changes made) and one limit by a doctor (made adjustable) |
-| Built on AWS | Bedrock does what plain OCR can't (191 vs 53 of 192 hard screens); Step Functions and EventBridge keep the promise when things break |
-| Design and usability | No login, Hindi first, the photo button on the first phone screen, one answer and one next action |
-| Execution | 195 unit tests, 16 browser checks on the live URL, and failures we caused on purpose in live AWS |
-| Demo video | [ADD LINK] · [script](docs/demo-script.md) |
+## The criteria, and where to check each one
+
+| Criterion | What we'd point to | Check it | Video |
+|---|---|---|---|
+| **Idea and impact** | One man, one cold morning, one decision. Cited figures for mornings as cold as his. Five rules changed after a medical student's review, one after a doctor's advice | [The problem](#the-problem) · [What people changed](#what-people-changed) | 0:00, 1:57, 2:40 |
+| **Built on AWS** | Take Bedrock away and the photo stops working: plain OCR read 53 of 192 hard screens, Dhoop 191. Step Functions waits for a person; EventBridge restarts a run that dies | [The comparison](#does-bedrock-earn-its-place) · [Each service's job](#where-aws-fits) | 0:25, 0:55, 1:35, 2:09 |
+| **Design and usability** | No login. Hindi first, spoken aloud. One answer, one next step, and numbers he can correct | Steps 1 to 3 above, on a phone | 0:18, 0:39 |
+| **Execution** | 195 unit tests and 16 browser checks against the live site. It failed once for real, so we fixed it and then broke it on purpose | [Silence is the alarm](#silence-is-the-alarm) · [tests/](tests/) · [safety audit](docs/safety-audit.md) | 1:19 |
+| **Demo video** | A real photo read live, a real Step Functions run and real AWS consoles. Nothing sped up; every cut is labelled | [ADD LINK] · [script](docs/demo-script.md) | all |
 
 ## The problem
 A man over 60 in Bihar with high BP ties his shoes at 5:50 AM for the walk he takes every morning. It is 7 to 10 °C outside.
 
 - **Cold raises his BP.** In 978 adults measured in all four seasons in Ludhiana, systolic BP averaged **9 mmHg higher in winter** than in summer ([Goyal 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6034019)). In 8,801 people over 65 in France it was 8 mmHg higher on the coldest days than on the warmest ([Alpérovitch 2009](https://pubmed.ncbi.nlm.nih.gov/19139327/)).
 - **Mornings this cold carry risk, most of all for the old.** In India in 2015, **47,800 deaths** were attributable to temperatures of 0.4–13.8 °C, and **29,600 of them were people aged 70 or over** ([Fu 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6057641), Table 2).
-- **His BP machine shows three numbers and no answer.** BP apps store numbers, usually in English. None tells him, out loud in Hindi, whether to step out into this cold.
+- **His BP machine shows three numbers and no answer.** We know of no BP app that tells him, out loud in Hindi, whether to step out into this cold.
 
 We don't claim that a later walk prevents illness; nobody has measured that. Dhoop makes the careful choice the easy one.
 
@@ -49,6 +51,17 @@ A dizzy 75-year-old can't read a card. So every question Dhoop asks has a timer,
 | An elder Telegram can't reach | Four tries, then "unreachable" counted as silence: family alert after **47 seconds** |
 
 Details: [docs/safety-audit.md](docs/safety-audit.md). **Limits:** this is not fall detection, and it needs a linked family member and a working phone.
+
+## What people changed
+| Who or what | What we heard or saw | What Dhoop does now |
+|---|---|---|
+| The team lead, about their grandfather | "When he feels dizzy he won't be able to see the bot" | Silence alerts the family; one 🆘 button, nothing to read |
+| A 4th-year medical student | Dizziness alone isn't 112; a resting pulse over 100 is a warning; give an elder 3 minutes to answer | All three are rules now, with two more changes |
+| A doctor | 160/100 is a reasonable default; make it adjustable | `/limit` lowers one person's line, never above 160/100 |
+| An AI tester we asked to break it | Chest pain sent the family a message about BP | The alert names the symptom and says 112 |
+| A real failure, 18 Dec, 06:45 | Telegram timed out and a follow-up died in silence | A dead run becomes a family alert |
+
+Sources, exact words and limits: [docs/user-research.md](docs/user-research.md), [docs/safety-audit.md](docs/safety-audit.md).
 
 ## Does Bedrock earn its place?
 We drew BP screens with tilt, glare, blur, darkness, distance and noise, and gave the same 64 to each reader.
