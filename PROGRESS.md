@@ -176,3 +176,6 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 
 ## Sat 19 Dec, after midnight IST: four alarms, live
 - Four alarms and an email topic in `infra/template.yaml` (`ARCHITECTURE.md`, decision 13). 200 unit tests pass. Deployed with the team's OK (96abe7a). Tested at 01:15 by sending the live site one broken request: the error alarm fired about 90 seconds later and sent its alert to the topic. The email subscription still has to be confirmed by its owner.
+
+## Sat 19 Dec: published
+- This public history is a copy with two internal planning files removed. Dates, authors and messages are unchanged, but commit IDs differ from the ones quoted in this log and in the live page footer.
