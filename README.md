@@ -95,9 +95,19 @@ These are drawings, not photos. On our 2 **real** photos Dhoop read 2 exactly an
 | **Amazon DynamoDB** | remembers readings and who is waiting on whom | `store.py` |
 | **Amazon Transcribe** | hears a Hindi voice note for warning signs, which he confirms by button | `symptoms.py` |
 | **Amazon Rekognition** | last-resort reader | `reader.py` |
-| S3, API Gateway, SSM, CloudWatch | photos (deleted after 7 days), web access, secrets, decision log | `infra/template.yaml` |
+| S3, API Gateway, SSM, CloudWatch | photos (deleted after 7 days), web access, secrets, decision log and alarms | `infra/template.yaml` |
 
 **About 1 US cent per elder per morning, mostly the voice** ([docs/cost.md](docs/cost.md)). Design choices and what we rejected: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### From pilot to production
+Dhoop is deployed and ready for a small pilot. This is what stands between that and many families.
+
+| | Today | Next |
+|---|---|---|
+| **Load** | About 50 photos a minute, calculated from our Bedrock quota and not load tested. The account also runs at most 10 Lambda calls at once | A queue (SQS) in front for the 6 AM rush, higher quotas, then a load test |
+| **Errors** | Retries, backup readers, dead runs restarted, repeated messages ignored. Four alarms email the team: a dead run, any error, throttling, or a day without reminders | A written on-call guide |
+| **Cost** | About 1 US cent per elder per morning, estimated | Reuse voice clips; voice is about 80% of it |
+| **Safety** | Fixed rules, informally reviewed by a medical student; one limit checked with a doctor | A full clinical review |
 
 ## What's real, what's a test, what's simulated
 Every number on the site and here carries one of three labels.

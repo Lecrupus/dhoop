@@ -174,5 +174,5 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - **Counting bug fixed before any pilot data existed:** a reading at any hour counted as a "real morning". Now only 4 AM to noon.
 - Not done: the elder's clip, own-voice narration, two outside testers, YouTube link, team names, public repo. 198 unit tests pass.
 
-## Sat 19 Dec, after midnight IST: alarms written, not yet deployed
-- Four alarms and an email topic in `infra/template.yaml` (`ARCHITECTURE.md`, decision 13). 200 unit tests pass. **Waiting for the team's OK to create them in AWS.**
+## Sat 19 Dec, after midnight IST: four alarms, live
+- Four alarms and an email topic in `infra/template.yaml` (`ARCHITECTURE.md`, decision 13). 200 unit tests pass. Deployed with the team's OK (96abe7a). Tested at 01:15 by sending the live site one broken request: the error alarm fired about 90 seconds later and sent its alert to the topic. The email subscription still has to be confirmed by its owner.
