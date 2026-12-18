@@ -127,3 +127,14 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 - Honesty: waits that were cut are labelled on screen (7 s Telegram upload, 10 s site scroll, 10 s of the 20 s demo rest); nothing sped up; "tap ≠ call happened" said out loud; the no-answer outcome named; the gain called a forecast, not a health result.
 - Captions sit in a band or beside the phone, never over the interface; `docs/demo-subtitles.srt` written. Loudness −16 LUFS.
 - Safety bug found while recording: at night the bot could say "walk now". Fixed with a 5 AM earliest-walk bound, tested and deployed (36cdfaf).
+
+## Fri 18 Dec, 16:30–17:50 IST: strict audit, then the hard fixes
+- **Audit as an outside judge** found a real failure: at 06:45 a missed check-in follow-up died when Telegram timed out, and nobody was told. The person had no family linked either. 0 real mornings so far.
+- **Alerts now survive failures** (83afa98): alarm first and talk second, three retries, "can't reach him" counts as silence, and an EventBridge safety net restarts any run that dies. Tested on live AWS at 16:57 with a throwaway profile: alert 6 s after a crash, 47 s for an unreachable elder. The test runs were then stopped.
+- **Real numbers are trustworthy:** only elders who join by a one-time team link count (`scripts/pilot_link.py`). Visitors and testers are counted apart. The old mixed counters are no longer shown.
+- **Benchmark, 64 drawn screens** (tilt, blur, glare, dark, far, noisy): full chain 63/64 exact, Rekognition alone 14/64. One confident misread, 151/105/80 read as 105/80. Fixed: three numbers or ask again. A fresh 64-screen holdout is running, because the first set was used to find the fault.
+- **Evidence corrected:** the 197,000-deaths figure is for 13.8 °C and warmer, so it did not fit our mornings. Now 47,800 (0.4–13.8 °C, 2015), 29,600 of them aged 70+, checked in the paper's Table 2. Three-City figure checked against its abstract.
+- **Costs** from AWS's Sydney price list: about $0.008 a morning, 97% of it the voice.
+- **Site:** photo button on the first screen of a 360 px phone, share card, favicon, real 404s, clear error for a bad hour.
+- Tests: 169 unit. Website takes re-recorded on the new build for the video.
+- Next: AWS console stills showing a Bedrock reading, video re-cut, README rewrite.
