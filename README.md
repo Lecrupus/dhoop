@@ -2,7 +2,7 @@
 
 **On a cold morning, Papa sends one photo of his BP machine and hears, in Hindi, whether to walk now, wait for the sun, or rest. If the numbers are dangerous, his family is alerted, up to four times, until someone answers.**
 
-**Where it stands:** 2 of 2 real BP photos read correctly `Real` · Family trial: 2 people tried it. Pilot mornings start 19 Dec `Real` · 191 of 192 hard test screens read exactly, none wrong `Test`
+**Where it stands:** 2 of 2 real BP photos read correctly `Real` · Family trial: 2 people tried it. Pilot open, no morning recorded yet `Real` · 191 of 192 hard test screens read exactly, none wrong `Test`
 
 **Live, no login:** https://pe4hmrwgg7.execute-api.ap-southeast-2.amazonaws.com/ · **Telegram:** [@DhoopSubahBot](https://t.me/DhoopSubahBot) · **Video (2:58):** https://youtu.be/qZNOUY94fl8 · Winter Hacks 2026 · Team DweepLakhsa
 
@@ -116,7 +116,7 @@ Every number on the site and here carries one of three labels.
 |---|---|---|
 | **Real** | BP photos | 2 of 2 read correctly. Two is too few to prove accuracy |
 | **Real** | Family trial | 2 people tried it: the team lead's father and grandfather. The grandfather, passed on by the team lead: *"मुझे वो … बॉट बहुत पसंद आया!"* ("I really liked that bot!"). Informal, and not counted as pilot mornings ([full note](docs/user-research.md)) |
-| **Real** | Pilot mornings | Start 19 Dec. Only consenting elders who joined by a one-time team link count, and only readings taken in the morning. The first one appears on the site by itself if he agrees to show it, without his name or BP numbers |
+| **Real** | Pilot mornings | Open, none recorded yet. Only consenting elders who joined by a one-time team link count, and only readings taken in the morning. The first one appears on the site by itself if he agrees to show it, without his name or BP numbers |
 | **Real** | Medical advice | One recorded call with a 4th-year MBBS student, and a doctor on the 160/100 limit: *"a solid middle ground—just make the cutoff adjustable per user if a doctor wants it lower"*. We did. Passed on by the team lead; informal, not clinical validation ([notes](docs/user-research.md)) |
 | **Real** | Photo reading, rules, Hindi voice, alerts, weather | The same AWS code for the website and the bot; today's Open-Meteo forecast |
 | **Test** | 191 of 192 hard test screens | Drawn by us, not photos, and also used to improve the reader ([how](eval/README.md)) |

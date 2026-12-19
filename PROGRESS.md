@@ -180,3 +180,7 @@ Newest entries at the top. Every decision, what shipped, what's next, blockers.
 ## Sat 19 Dec: published
 - This public history is a copy with two internal planning files removed. Dates, authors and messages are unchanged, but commit IDs differ from the ones quoted in this log and in the live page footer.
 - Public repo: https://github.com/Lecrupus/dhoop. Video, unlisted: https://youtu.be/qZNOUY94fl8 (2:58, plays signed out, AI voice disclosed in YouTube's own setting).
+
+## Sat 19 Dec, 18:40 IST: all browser tests pass
+- **16 of 16 live browser tests pass** on version 96abe7a, at 360 and 1280 px, including the chest pain alert. This closes the 12 that couldn't run on Friday night.
+- No pilot morning was recorded today, so "start 19 Dec" on the site and in the README now says the pilot is open with none recorded yet. The video still says they start on 19 December.
